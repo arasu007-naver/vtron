@@ -49,6 +49,7 @@ export function BusinessDetailModal({
   const [name, setName] = useState("");
   const [number, setNumber] = useState("");
   const [email, setEmail] = useState("");
+  const [webhookUrl, setWebhookUrl] = useState("");
   const [status, setStatus] = useState<BusinessUserStatus>("active");
   const [reason, setReason] = useState("");
   const [memo, setMemo] = useState("");
@@ -60,6 +61,7 @@ export function BusinessDetailModal({
     setName(it.business_name);
     setNumber(formatBizNo(it.business_number));
     setEmail(it.contact_email ?? "");
+    setWebhookUrl(it.webhook_url ?? "");
     setStatus(it.status);
     setReason(it.status_reason ?? "");
     setMemo(it.memo ?? "");
@@ -116,10 +118,23 @@ export function BusinessDetailModal({
         business_name: name,
         business_number: normalizeBizNo(number),
         contact_email: email,
+        webhook_url: webhookUrl.trim() || null,
         status,
         status_reason: reason,
         memo,
       }),
+    });
+    if (data?.item) {
+      fill(data.item);
+      onChanged(data.item);
+    }
+  };
+
+  const rotateWebhookSecret = async () => {
+    const data = await call(`/api/admin/business-users/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ rotate_webhook_secret: true }),
     });
     if (data?.item) {
       fill(data.item);
@@ -162,6 +177,7 @@ export function BusinessDetailModal({
     (name.trim() !== item.business_name ||
       digits !== item.business_number ||
       (email.trim() || null) !== (item.contact_email ?? null) ||
+      (webhookUrl.trim() || null) !== (item.webhook_url ?? null) ||
       status !== item.status ||
       (reason.trim() || null) !== (item.status_reason ?? null) ||
       (memo.trim() || null) !== (item.memo ?? null));
@@ -289,6 +305,24 @@ export function BusinessDetailModal({
                   <span className="text-[12px] font-normal text-[#E52E2E]">활성 업체는 담당자 이메일이 필요합니다.</span>
                 )}
               </label>
+              <label className={LABEL}>
+                웹훅 URL
+                <input type="url" value={webhookUrl} onChange={(e) => setWebhookUrl(e.target.value)} placeholder="https://… (비우면 해제)" className={INPUT} />
+              </label>
+              {item.webhook_secret && (
+                <div className={LABEL}>
+                  웹훅 secret
+                  <div className="flex items-center gap-2">
+                    <code className="min-w-0 flex-1 truncate rounded border border-[#E3E6EB] px-2 py-1 font-mono text-[12px]">{item.webhook_secret}</code>
+                    <button type="button" onClick={() => navigator.clipboard?.writeText(item.webhook_secret ?? "")} className={PRIMARY_BTN}>
+                      복사
+                    </button>
+                    <button type="button" onClick={rotateWebhookSecret} disabled={busy || Boolean(dirty)} className={PRIMARY_BTN}>
+                      secret 재발급
+                    </button>
+                  </div>
+                </div>
+              )}
               <label className={LABEL}>
                 상태
                 <select value={status} onChange={(e) => setStatus(e.target.value as BusinessUserStatus)} className={INPUT}>

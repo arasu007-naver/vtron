@@ -5,6 +5,7 @@ import { resolvePrimeTarget, type PrimeTarget } from "@/lib/style-ex/prime-targe
 import { saveApiJobProductStyle } from "@/lib/style-ex/product-style";
 import { MAX_IMAGE_BYTES, runApiStyleId, sniffImage, type ApiStyleIdRun } from "./extract";
 import { IMAGE_BUCKET, ITEMS_TABLE, removeImages, type PrimeGroup } from "./jobs";
+import { deliverJobWebhooks } from "./webhook";
 import { locatePrimeRegion, primeGarmentOf, primeRegionEnabled } from "./prime-region";
 
 /**
@@ -186,6 +187,8 @@ async function finish(it: ClaimedItem, fields: { status: "done" | "failed" | "qu
   });
   if (error) console.error(`[style-id-jobs] ${it.call_id}#${it.seq} 결과 저장 실패:`, error.message);
   if (fields.status !== "queued" && it.image_path) await removeImages([it.image_path]);
+  // 작업이 이 상품으로 끝났다면 웹훅을 바로 보낸다 — 처리 루프를 막지 않는다 (던지지 않는다)
+  if (fields.status !== "queued" && !error) void deliverJobWebhooks({ budgetMs: 30_000 });
 }
 
 async function processItem(it: ClaimedItem) {
@@ -350,7 +353,10 @@ export function drainStyleIdQueue({ budgetMs }: { budgetMs: number }): Promise<D
   };
 
   active = (async () => {
-    if (!anthropicApiKey()) return { primed: 0, processed: 0, joined: false, outOfBudget: false, error: "Anthropic API 키가 없어 큐를 돌리지 않았습니다." };
+    if (!anthropicApiKey()) {
+      await deliverJobWebhooks({ budgetMs: Math.min(budgetMs, 60_000) });
+      return { primed: 0, processed: 0, joined: false, outOfBudget: false, error: "Anthropic API 키가 없어 큐를 돌리지 않았습니다." };
+    }
     await Promise.all(
       Array.from({ length: CONCURRENCY() }, () =>
         lane().catch((e) => {
@@ -361,6 +367,7 @@ export function drainStyleIdQueue({ budgetMs }: { budgetMs: number }): Promise<D
     if (primed || processed || error) {
       console.info(`[style-id-jobs] drain: 대표 의복 ${primed}개 · 관찰 ${processed}개${error ? ` · 오류 ${error}` : ""}${outOfBudget ? " · 예산 소진" : ""}`);
     }
+    await deliverJobWebhooks({ budgetMs: Math.min(60_000, Math.max(0, deadline - Date.now()) + 15_000) });
     return { primed, processed, joined: false, outOfBudget, error };
   })().finally(() => {
     active = null;

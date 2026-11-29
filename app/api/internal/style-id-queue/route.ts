@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { drainStyleIdQueue } from "@/lib/style-id-api/worker";
+import { deliverJobWebhooks } from "@/lib/style-id-api/webhook";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,7 +30,9 @@ function authorized(req: Request) {
 async function handle(req: Request) {
   if (!authorized(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const result = await drainStyleIdQueue({ budgetMs: BUDGET_MS });
-  return NextResponse.json(result, { status: result.error ? 500 : 200 });
+  // 큐가 비어 있어도 재시도 대기 중인 웹훅이 나가도록 drain 과 별도로 부른다
+  const webhooks = await deliverJobWebhooks({ budgetMs: 60_000 });
+  return NextResponse.json({ ...result, webhooks }, { status: result.error ? 500 : 200 });
 }
 
 export const POST = handle;

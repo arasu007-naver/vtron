@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import type { AuthContext } from "@/lib/supabase/route";
 import type { BizNoChecks, BusinessUserStatus } from "@/types/business-user";
+import { newWebhookSecret, webhookUrlProblem } from "@/lib/style-id-api/webhook-core";
 import { isBizNoFormat, isValidBizNo, normalizeBizNo } from "./biz-no";
 
 export const TABLE = "business_user";
@@ -13,8 +14,8 @@ export const SIGNED_URL_TTL_SEC = 60;
 
 /** 응답에 싣는 열 — token_hash · ocr_raw 는 빠진다 */
 export const LIST_COLUMNS =
-  "id, business_name, business_number, contact_email, status, status_reason, doc_path, nts_status, token_prefix, token_issued_at, token_last_used_at, memo, created_by, created_at, updated_at";
-export const DETAIL_COLUMNS = `${LIST_COLUMNS}, ocr_raw`;
+  "id, business_name, business_number, contact_email, status, status_reason, doc_path, nts_status, token_prefix, token_issued_at, token_last_used_at, memo, created_by, created_at, updated_at, webhook_url, webhook_updated_at";
+export const DETAIL_COLUMNS = `${LIST_COLUMNS}, webhook_secret, ocr_raw`;
 
 /** 토큰 폐기 시 비우는 열 */
 export const REVOKED_TOKEN_COLUMNS = {
@@ -97,7 +98,7 @@ export async function audit(
 function stripSecrets(value: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(value)
-      .filter(([k]) => k !== "token" && k !== "token_hash" && k !== "ocr_raw")
+      .filter(([k]) => k !== "token" && k !== "token_hash" && k !== "webhook_secret" && k !== "ocr_raw")
       .map(([k, v]) => [k, v && typeof v === "object" && !Array.isArray(v) ? stripSecrets(v as Record<string, unknown>) : v])
   );
 }
@@ -113,3 +114,32 @@ export function diffOf(before: Record<string, unknown>, after: Record<string, un
 
 /** PostgREST or() 필터를 깨는 글자를 걷는다 */
 export const sanitizeSearch = (q: string) => q.replace(/[,()*\\%]/g, " ").trim();
+
+/**
+ * 웹훅 URL 입력 → 저장할 열. 처음 등록 · rotate 면 secret 을 새로 만들고, URL 만 바꾸면 기존 secret 을 둔다. 비우면 둘 다 null.
+ * url: undefined 면 URL 은 그대로(rotate 만 처리). 문제가 있으면 { error }.
+ */
+export function webhookColumns(
+  current: { webhook_url?: string | null; webhook_secret?: string | null },
+  url: string | null | undefined,
+  rotate = false
+): { error: string } | { columns: Record<string, unknown> } {
+  const nextUrl = url === undefined ? (current.webhook_url ?? null) : url;
+  if (nextUrl) {
+    const problem = webhookUrlProblem(nextUrl);
+    if (problem) return { error: problem };
+  }
+  if (!nextUrl) {
+    if (!current.webhook_url && !current.webhook_secret) return { columns: {} };
+    return { columns: { webhook_url: null, webhook_secret: null, webhook_updated_at: new Date().toISOString() } };
+  }
+  const secret = rotate || !current.webhook_secret ? newWebhookSecret() : current.webhook_secret;
+  if (nextUrl === current.webhook_url && secret === current.webhook_secret) return { columns: {} };
+  return { columns: { webhook_url: nextUrl, webhook_secret: secret, webhook_updated_at: new Date().toISOString() } };
+}
+
+/** body 의 webhook_url → undefined(없음) | null(해제) | string */
+export function readWebhookUrl(body: Record<string, unknown>): string | null | undefined {
+  if (!("webhook_url" in body)) return undefined;
+  return typeof body.webhook_url === "string" ? body.webhook_url.trim() || null : null;
+}

@@ -34,7 +34,11 @@ export interface BusinessUser {
   created_by: string | null;
   created_at: string;
   updated_at: string;
+  /** 작업 완료 웹훅 (0032) */
+  webhook_url?: string | null;
+  webhook_updated_at?: string | null;
   /** 상세에서만 */
+  webhook_secret?: string | null;
   ocr_raw?: unknown;
 }
 

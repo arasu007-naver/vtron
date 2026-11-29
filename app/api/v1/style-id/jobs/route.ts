@@ -27,7 +27,7 @@ const AFTER_BUDGET_MS = 740_000;
  *   ① 모든 상품의 대표 의복을 JEV 로 먼저 정해 found(확정) · not_found(못 정함) · no_product(상품명 없음)로 나눈다
  *   ② 그다음 그룹마다 모아서 관찰 · 판정한다 — found 는 그 의복만 관찰, not_found · no_product 는 이미지로 대표 의복을 고른다
  *
- * 202 { request_id, job_id, status: "queued", total, status_url }   // job_id = request_id
+ * 202 { request_id, job_id, status: "queued", total, status_url, stream_url, webhook }   // webhook = 완료 시 웹훅을 보낼지   // job_id = request_id
  * 400 · 413 · 415 입력 오류 (하나라도 틀리면 작업 전체를 받지 않는다 — error 에 위치가 있다)
  *
  * GET /api/v1/style-id/jobs?limit= — 이 업체의 최근 작업 (최대 100)
@@ -54,7 +54,7 @@ export const POST = withBusinessApi(async (req, ctx) => {
     with_product_name: items.filter((it) => it.name).length,
   };
 
-  await createJob(req, ctx, items, format);
+  const { webhook } = await createJob(req, ctx, items, format);
   ctx.log.response = { job_status: "queued", total: items.length };
 
   after(() => drainStyleIdQueue({ budgetMs: AFTER_BUDGET_MS }));
@@ -68,6 +68,8 @@ export const POST = withBusinessApi(async (req, ctx) => {
       total: items.length,
       max_items: MAX_ITEMS,
       status_url: `/api/v1/style-id/jobs/${ctx.request_id}`,
+      stream_url: `/api/v1/job-stream/${ctx.request_id}`,
+      webhook,
     },
     { status: 202 }
   );

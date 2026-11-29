@@ -38,6 +38,7 @@ export function NewBusinessModal({
   const [reason, setReason] = useState("");
   const [memo, setMemo] = useState("");
   const [email, setEmail] = useState("");
+  const [webhookUrl, setWebhookUrl] = useState("");
   const [saving, setSaving] = useState(false);
 
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -116,6 +117,7 @@ export function NewBusinessModal({
           business_name: name,
           business_number: digits,
           contact_email: email,
+          webhook_url: webhookUrl.trim() || undefined,
           status,
           status_reason: status === "active" ? null : reason,
           doc_path: result.doc_path,
@@ -259,6 +261,19 @@ export function NewBusinessModal({
                   className={INPUT}
                 />
                 {email.trim() && !isEmailLike(email) && <span className="text-[12px] font-normal text-[#E52E2E]">이메일 형식을 확인하세요.</span>}
+              </label>
+              <label className={LABEL}>
+                <span>
+                  웹훅 URL<span className="font-normal text-[#8E96A2]"> (선택)</span>
+                </span>
+                <input
+                  type="url"
+                  value={webhookUrl}
+                  onChange={(e) => setWebhookUrl(e.target.value)}
+                  placeholder="https://company.co.kr/hooks/stmx — 작업 완료 시 결과를 POST"
+                  autoComplete="off"
+                  className={INPUT}
+                />
               </label>
               <label className={LABEL}>
                 상태

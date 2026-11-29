@@ -13,6 +13,8 @@ import {
   diffOf,
   isUuid,
   jsonError,
+  readWebhookUrl,
+  webhookColumns,
 } from "@/lib/business-user/server";
 import { BUSINESS_USER_STATUSES, type BusinessUserStatus } from "@/types/business-user";
 
@@ -45,7 +47,7 @@ export async function GET(req: NextRequest, { params }: Params) {
 
 /**
  * PATCH /api/admin/business-users/:id
- * body: { business_name?, business_number?, contact_email?, status?, status_reason?, memo? }
+ * body: { business_name?, business_number?, contact_email?, webhook_url?(null · 빈 문자열이면 해제), rotate_webhook_secret?, status?, status_reason?, memo? }
  * 번호를 바꾸거나 활성으로 바꾸면 형식 · 체크섬 · 중복을 다시 본다.
  * 검토 대기 · 반려로 바꾸면 토큰을 폐기한다(정지는 토큰을 남기고 API 만 403).
  */
@@ -61,7 +63,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const supabase = getAdminSupabase();
     const { data: current, error: readError } = await supabase
       .from(TABLE)
-      .select("id, business_name, business_number, contact_email, status, status_reason, memo, token_prefix")
+      .select("id, business_name, business_number, contact_email, status, status_reason, memo, token_prefix, webhook_url, webhook_secret")
       .eq("id", id)
       .is("deleted_at", null)
       .maybeSingle();
@@ -95,8 +97,15 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       patch.memo = typeof body.memo === "string" ? body.memo.trim() || null : null;
     }
 
-    const changes = diffOf(current, patch);
-    if (!Object.keys(changes).length) return NextResponse.json({ item: current, changed: false });
+    const webhookUrl = readWebhookUrl(body);
+    const webhook = webhookColumns(current, webhookUrl, body.rotate_webhook_secret === true);
+    if ("error" in webhook) return jsonError(webhook.error, 400);
+    const { webhook_secret: _secret, ...webhookPatch } = webhook.columns; // secret 은 diff · 감사 로그에 넣지 않는다
+    void _secret;
+
+    const changes = diffOf(current, { ...patch, ...("webhook_url" in webhookPatch ? { webhook_url: webhookPatch.webhook_url } : {}) });
+    const webhookChanged = Object.keys(webhook.columns).length > 0;
+    if (!Object.keys(changes).length && !webhookChanged) return NextResponse.json({ item: current, changed: false });
 
     const nextStatus = (patch.status ?? current.status) as BusinessUserStatus;
     const nextNumber = (patch.business_number ?? current.business_number) as string;
@@ -113,7 +122,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const revoke = Boolean(changes.status && TOKENLESS.includes(nextStatus) && current.token_prefix);
     const { data, error } = await supabase
       .from(TABLE)
-      .update({ ...patch, ...(revoke ? REVOKED_TOKEN_COLUMNS : {}) })
+      .update({ ...patch, ...webhook.columns, ...(revoke ? REVOKED_TOKEN_COLUMNS : {}) })
       .eq("id", id)
       .is("deleted_at", null)
       .select(DETAIL_COLUMNS)
@@ -127,6 +136,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
     await audit(supabase, auth, "update", id, {
       ...changes,
+      ...(webhookChanged && !changes.webhook_url ? { webhook_secret_rotated: true } : {}),
       ...(revoke ? { token_revoked: { from: current.token_prefix, to: null } } : {}),
     });
     return NextResponse.json({ item: data, changed: true });

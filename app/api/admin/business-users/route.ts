@@ -13,7 +13,9 @@ import {
   bizNoProblem,
   checkBizNo,
   jsonError,
+  readWebhookUrl,
   sanitizeSearch,
+  webhookColumns,
 } from "@/lib/business-user/server";
 import { BUSINESS_USER_STATUSES, type BusinessUserStatus } from "@/types/business-user";
 
@@ -77,7 +79,7 @@ export async function GET(req: NextRequest) {
 /**
  * POST /api/admin/business-users
  * 관리자가 확인한 추출 결과를 저장한다. status 가 active 면 토큰을 발급해 평문을 이 응답에서 한 번만 돌려준다.
- * body: { business_name, business_number, contact_email(활성이면 필수), status?, status_reason?, doc_path?, ocr_raw?, memo? }
+ * body: { business_name, business_number, contact_email(활성이면 필수), webhook_url?(https), status?, status_reason?, doc_path?, ocr_raw?, memo? }
  */
 export async function POST(req: NextRequest) {
   const auth = await authenticate(req);
@@ -97,6 +99,8 @@ export async function POST(req: NextRequest) {
   if (status === "active" && !contactEmail) return jsonError("활성(API 키 발급)으로 저장하려면 담당자 이메일이 필요합니다.", 400);
   if (!BUSINESS_USER_STATUSES.includes(status)) return jsonError("status 가 올바르지 않습니다.", 400);
   if (status === "suspended") return jsonError("새 업체를 정지 상태로 만들 수 없습니다.", 400);
+  const webhook = webhookColumns({}, readWebhookUrl(body));
+  if ("error" in webhook) return jsonError(webhook.error, 400);
   if (docPath && (docPath.includes("..") || docPath.startsWith("/"))) {
     return jsonError("doc_path 가 올바르지 않습니다.", 400);
   }
@@ -121,6 +125,7 @@ export async function POST(req: NextRequest) {
         memo,
         created_by: actorUserId(auth),
         ...(issued?.columns ?? {}),
+        ...webhook.columns,
       })
       .select(DETAIL_COLUMNS)
       .single();
@@ -139,6 +144,7 @@ export async function POST(req: NextRequest) {
       status,
       status_reason: statusReason,
       doc_path: docPath,
+      webhook_url: data.webhook_url ?? null,
       token_prefix: issued?.columns.token_prefix ?? null,
     });
 
