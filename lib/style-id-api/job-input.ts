@@ -21,6 +21,7 @@ import { MAX_IMAGE_BYTES, sniffImage } from "./extract";
  *     그 밖의 키는 그대로 보관한다 (8KB 까지)
  *
  *   CSV 열 — product(상품 정보 JSON 문자열) 또는 id · name · whole_category_name(category) 열(위의 다른 이름도 받는다), 그리고 image_url 열.
+ *            한글 머리 줄도 받는다: 상품명 → name, 상품이미지url · 이미지url → image_url, 카테고리 → whole_category_name, 상품번호 → id
  *            그 밖의 열(brand 등)도 상품 정보에 그대로 보관한다
  */
 
@@ -184,12 +185,26 @@ export function parseCsv(src: string): string[][] {
   return rows.filter((r) => r.some((c) => c.trim()));
 }
 
+/** 한글 CSV 머리 줄 → 표준 열 이름. 공백을 빼고 소문자로 바꾼 뒤 맞춘다 (예: "상품 이미지 URL" → image_url) */
+const KOREAN_CSV_COLUMNS: Record<string, string> = {
+  상품명: "name",
+  상품이미지url: "image_url",
+  이미지url: "image_url",
+  카테고리: "whole_category_name",
+  상품번호: "id",
+};
+
+function csvColumn(h: string) {
+  const c = h.trim().toLowerCase();
+  return KOREAN_CSV_COLUMNS[c.replace(/\s+/g, "")] ?? c;
+}
+
 function fromCsv(src: string): JobItemInput[] {
   const [header, ...rows] = parseCsv(src);
   if (!header) throw new JobInputError("CSV 가 비어 있습니다.");
-  const cols = header.map((h) => h.trim().toLowerCase());
+  const cols = header.map(csvColumn);
   if (!cols.includes("image_url") && !cols.includes("product")) {
-    throw new JobInputError("CSV 머리 줄에 image_url 열(또는 image_url 이 든 product 열)이 필요합니다.");
+    throw new JobInputError("CSV 머리 줄에 image_url(상품이미지url) 열(또는 image_url 이 든 product 열)이 필요합니다.");
   }
   checkCount(rows.length);
   return rows.map((r, i) => {

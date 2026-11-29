@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { BRAND_COLUMNS, resolveBrandAccount, toBrandAccount, type BrandRow } from "@/lib/supabase/brand-gate";
 import { getAdminSupabase } from "@/lib/supabase/server";
+import { DEMO_BRAND_ID, TREND_DEMO } from "@/lib/trend-track/demo";
 import { resolveTarget } from "@/lib/trend-track/target";
 
 export const runtime = "nodejs";
@@ -10,6 +11,22 @@ export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
   const target = await resolveTarget(req, req.nextUrl.searchParams.get("brandId"));
   if (target instanceof NextResponse) return target;
+
+  if (target.demo) {
+    return NextResponse.json({
+      account: { email: target.auth.user.email ?? null, isAdmin: target.isAdmin },
+      brand: {
+        id: DEMO_BRAND_ID,
+        displayName: TREND_DEMO.brandName,
+        naverBrandName: null,
+        slug: null,
+        websiteUrl: null,
+        contactName: null,
+        contactEmail: null,
+      },
+      demo: true,
+    });
+  }
 
   let brand;
   if (!target.isAdmin) {

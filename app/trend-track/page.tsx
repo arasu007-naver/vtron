@@ -7,7 +7,8 @@ import { authFetch } from "@/lib/auth-client";
 import { normalizeSearch } from "@/lib/hangul";
 
 /**
- * Trend Tracking — 브랜드 계정이 자기 브랜드 상품의 Style ID 와 선택한 상품들의 공통 스타일을 본다.
+ * Trend Tracking — 브랜드 계정이 자기 트렌드 상품(단기간에 많이 팔린 상품)의 Style ID 를 조회한다.
+ * 1개를 고르면 그 상품의 스타일을, 여러 개를 고르면 축별 다수결 공통 스타일을 본다.
  * 관리자는 `?brandId=` 로 브랜드를 지정해 같은 화면을 본다.
  */
 
@@ -142,7 +143,7 @@ function TrendTrack() {
   const commonLoading = doneKey !== selectedKey;
 
   useEffect(() => {
-    if (!ready || selectedIds.length < 2) return;
+    if (!ready || selectedIds.length < 1) return;
     let cancelled = false;
     (async () => {
       try {
@@ -274,9 +275,9 @@ function TrendTrack() {
 
       {/* 공통 스타일 */}
       <section className="rounded-xl border border-[var(--color-divider)] bg-[var(--color-panel)] p-4 flex flex-col gap-2">
-        <h2 className="m-0 text-[25.2px] font-semibold">공통 스타일</h2>
-        {selected.size < 2 ? (
-          <p className="m-0">상품을 2개 이상 선택하면 공통 스타일을 보여 줍니다</p>
+        <h2 className="m-0 text-[25.2px] font-semibold">{selected.size === 1 ? "선택한 상품의 스타일" : "공통 스타일"}</h2>
+        {selected.size < 1 ? (
+          <p className="m-0">상품을 선택하면 스타일을 보여 줍니다. 여러 개를 고르면 공통 스타일을 계산합니다</p>
         ) : commonError ? (
           <p role="alert" className="m-0">{commonError}</p>
         ) : commonLoading && !common ? (

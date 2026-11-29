@@ -18,7 +18,10 @@ import { bothLetters, styleIdCandidates, STYLE_IDS } from "./style-ids";
  *      응답은 Colour V1 검증기로 검사해 패킷(TARGET_AWARE_COLOUR_PACKET_V1)으로 묶는다. 실패해도 판정은 한다(EI 는 색상 미확인).
  *   ③ R4 — 패킷이 사진 · envelope 와 맞는지 검사하고, 그 단위 의복의 색만 붙여 R3 → 동결 EI · TC · SR · DM V2 로 보낸다.
  *   ④ 결과 — 축마다 방향 토큰 하나와 한국어 근거(reason). 점수 · 강도 · 스타일 아이디는 엔진이 내지 않는다.
- *   ⑤ 글자 — E · I / CLASSIC → C · TRANSFORMATIVE → T / S · R / D · M. EI NEUTRAL 은 양쪽 글자(E/I, OR).
+ *   ⑤ 글자 — E · I / CLASSIC → C · TRANSFORMATIVE → T / S · R / D · M.
+ *      EI 는 Neutral-Off 로 읽는다 (2026-11-27 결정) — 최종 방향은 E · I 이진이다. 동결 EI V2 의 NEUTRAL 은 방향이 아니라
+ *      Commercial 추천 적격성 표시이므로, NEUTRAL 이면 엔진이 같이 내는 Neutral-Off 방향(internal.axis_diagnostics.EI.diagnostics.neutral_off_direction,
+ *      기저 방향 E / I)을 글자로 쓴다. 동결 엔진 파일은 고치지 않는다.
  *      방향이 없는 축은 양쪽 글자(OR, 기본 글자가 대표 · RULE_DEFAULT)로 채우고 그 이유를 남긴다.
  *
  * 엔진은 lib/style-ex/scoring-v2/ 에 백업 폴더(05_INTEGRATED_ITEM_SCORING_RUNTIME_V2)와 같은 상대 경로로 둔다 —
@@ -139,7 +142,7 @@ type Axis = (typeof AXES)[number];
 
 /** 엔진 방향 토큰(item_v2_contracts CUSTOMER_TOKENS) → 글자들. 첫 글자가 대표 글자 */
 const DIRECTION_LETTERS: Record<Axis, Record<string, string[]>> = {
-  EI: { E: ["E"], I: ["I"], NEUTRAL: ["E", "I"] },
+  EI: { E: ["E"], I: ["I"] },
   TC: { TRANSFORMATIVE: ["T"], CLASSIC: ["C"] },
   SR: { S: ["S"], R: ["R"] },
   DM: { D: ["D"], M: ["M"] },
@@ -148,7 +151,8 @@ const DIRECTION_LETTERS: Record<Axis, Record<string, string[]>> = {
 /** 방향이 없는 축의 기본 글자 — V1 판정(extract.ts DEFAULT_LETTER)과 같다 */
 const DEFAULT_LETTER: Record<Axis, string> = { EI: "E", TC: "C", SR: "S", DM: "D" };
 
-export type V2Source = "ENGINE_V2" | "ENGINE_V2_NEUTRAL" | "RULE_DEFAULT";
+/** ENGINE_V2_NEUTRAL 은 Neutral-Off 전(2026-11-27 전) 저장분에만 있다 — 지금은 만들지 않는다 */
+export type V2Source = "ENGINE_V2" | "ENGINE_V2_NEUTRAL_OFF" | "ENGINE_V2_NEUTRAL" | "RULE_DEFAULT";
 
 export interface V2AxisResult {
   letter: string;
@@ -160,20 +164,34 @@ export interface V2AxisResult {
   detail: string | null;
 }
 
-function axisOf(axis: Axis, out: { direction?: string | null; reason?: string | null } | undefined, missing: Obj | undefined): V2AxisResult {
+function axisOf(
+  axis: Axis,
+  out: { direction?: string | null; reason?: string | null } | undefined,
+  missing: Obj | undefined,
+  neutralOff: string | null
+): V2AxisResult {
   const direction = out?.direction ?? null;
-  const letters = direction ? DIRECTION_LETTERS[axis][direction] : undefined;
-  if (letters) {
-    const neutral = letters.length > 1;
+  // EI Neutral-Off — NEUTRAL(Commercial 적격성) 대신 기저 방향을 쓴다
+  if (axis === "EI" && direction === "NEUTRAL" && neutralOff && DIRECTION_LETTERS.EI[neutralOff]) {
     return {
-      letter: letters[0],
-      letters,
-      source: neutral ? "ENGINE_V2_NEUTRAL" : "ENGINE_V2",
-      label: direction,
-      detail: (neutral ? `중립 → ${letters.join(" 또는 ")} (양쪽 모두) · ` : "") + (out?.reason ?? ""),
+      letter: neutralOff,
+      letters: [neutralOff],
+      source: "ENGINE_V2_NEUTRAL_OFF",
+      label: neutralOff,
+      detail: `Neutral-Off → ${neutralOff} (엔진 기저 방향 · Commercial 중립 적격 상품) · ${out?.reason ?? ""}`,
     };
   }
-  const why = missing ? [missing.outcome, missing.code].filter(Boolean).join(" · ") : direction ? `알 수 없는 방향 ${direction}` : "방향 없음";
+  const letters = direction ? DIRECTION_LETTERS[axis][direction] : undefined;
+  if (letters) {
+    return { letter: letters[0], letters, source: "ENGINE_V2", label: direction, detail: out?.reason ?? "" };
+  }
+  const why = missing
+    ? [missing.outcome, missing.code].filter(Boolean).join(" · ")
+    : direction === "NEUTRAL"
+      ? "NEUTRAL 인데 Neutral-Off 방향이 없음"
+      : direction
+        ? `알 수 없는 방향 ${direction}`
+        : "방향 없음";
   // 방향이 없으면 어느 쪽인지 모른다 — 중립과 같이 양쪽 글자(OR)를 모두 갖는다 (2026-11-20 결정). letter = 대표(기본) 글자
   const both = bothLetters(axis, DEFAULT_LETTER[axis]);
   return {
@@ -298,8 +316,10 @@ export async function judgeStyleIdByEngineV2({ envelope, image, provider, model 
   // ④ · ⑤ 방향 → 글자
   const out = (result.customer_output as Record<Axis, { direction: string | null; reason: string | null }> | undefined) ?? undefined;
   const missing = (result.incomplete_axes as Obj[] | undefined) ?? [];
+  const eiDiag = ((internal.axis_diagnostics as Obj | undefined)?.EI as Obj | undefined)?.diagnostics as Obj | undefined;
+  const neutralOff = typeof eiDiag?.neutral_off_direction === "string" ? eiDiag.neutral_off_direction : null;
   const axes = Object.fromEntries(
-    AXES.map((a) => [a, axisOf(a, out?.[a], missing.find((m) => m.axis === a))])
+    AXES.map((a) => [a, axisOf(a, out?.[a], missing.find((m) => m.axis === a), neutralOff)])
   ) as Record<Axis, V2AxisResult>;
   const id = AXES.map((a) => axes[a].letter).join("");
   return {
