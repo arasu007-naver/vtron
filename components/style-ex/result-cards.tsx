@@ -9,6 +9,7 @@ export type AxisKey = (typeof AXIS_ORDER)[number];
 /** 축별 글자의 출처 */
 export type Source =
   | "ENGINE_V2"
+  | "ENGINE_V2_NEUTRAL_OFF"
   | "ENGINE_V2_NEUTRAL"
   | "ENGINE"
   | "ENGINE_NEUTRAL"
@@ -66,7 +67,8 @@ export const STRENGTH_LABEL: Record<Strength, string> = { strong: "강", moderat
 
 export const SOURCE_LABEL: Record<Source, string> = {
   ENGINE_V2: "엔진 V2",
-  ENGINE_V2_NEUTRAL: "엔진 V2 · 중립 (양쪽)",
+  ENGINE_V2_NEUTRAL_OFF: "엔진 V2 · Neutral-Off (기저 방향)",
+  ENGINE_V2_NEUTRAL: "엔진 V2 · 중립 (양쪽, 이전 저장분)",
   ENGINE: "엔진",
   ENGINE_NEUTRAL: "엔진 · 중립 (양쪽)",
   ENGINE_NEUTRAL_FIXED: "엔진 · 중립 고정",
