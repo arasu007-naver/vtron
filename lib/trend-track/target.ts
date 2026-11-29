@@ -7,6 +7,7 @@ import { SUPABASE_PUBLIC_KEY, SUPABASE_URL } from "@/lib/supabase/env";
 import { createClient } from "@supabase/supabase-js";
 import { getAdminSupabase } from "@/lib/supabase/server";
 import { STYLE_IDS, styleIdCandidates } from "@/lib/style-ex/style-ids";
+import { DEMO_BRAND_ID, isTrendDemo } from "./demo";
 
 /** /api/trend-track/* 공통 — 인증 + 대상 브랜드 결정. */
 
@@ -16,6 +17,8 @@ export interface TrendTarget {
   auth: AuthContext;
   isAdmin: boolean;
   brandId: string;
+  /** 데모 — 브랜드 "쿨라" 고정, 상품은 api-log 추출 상품 (lib/trend-track/demo.ts) */
+  demo: boolean;
 }
 
 /** 대상 브랜드를 정한다. 실패하면 응답(NextResponse)을 돌려준다. `requestedBrandId` 는 관리자만 쓴다. */
@@ -31,16 +34,24 @@ export async function resolveTarget(
     global: { headers: { Authorization: `Bearer ${auth.token}` } },
   });
 
-  if (await isAdmin(userClient, auth.user.id)) {
+  const admin = await isAdmin(userClient, auth.user.id);
+  if (isTrendDemo()) {
+    if (!admin && !(await resolveBrandAccount(auth.user.email))) {
+      return NextResponse.json({ error: NOT_BRAND_MESSAGE }, { status: 403 });
+    }
+    return { auth, isAdmin: admin, brandId: DEMO_BRAND_ID, demo: true };
+  }
+
+  if (admin) {
     if (typeof requestedBrandId !== "string" || !UUID.test(requestedBrandId.trim())) {
       return NextResponse.json({ error: "brandId(uuid)가 필요합니다." }, { status: 400 });
     }
-    return { auth, isAdmin: true, brandId: requestedBrandId.trim() };
+    return { auth, isAdmin: true, brandId: requestedBrandId.trim(), demo: false };
   }
 
   const brand = await resolveBrandAccount(auth.user.email);
   if (!brand) return NextResponse.json({ error: NOT_BRAND_MESSAGE }, { status: 403 });
-  return { auth, isAdmin: false, brandId: brand.brandId };
+  return { auth, isAdmin: false, brandId: brand.brandId, demo: false };
 }
 
 export interface StoredStyleId {
