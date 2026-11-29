@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { NOT_ADMIN_MESSAGE, isAdmin } from "@/lib/supabase/admin-gate";
+import { resolveBrandAccount, BRAND_HOME } from "@/lib/supabase/brand-gate";
 import { createRouteClient } from "@/lib/supabase/route";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 
@@ -55,15 +56,29 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: message }, { status: 401 });
   }
 
-  if (!(await isAdmin(supabase, data.session.user.id))) {
-    // 이 브라우저 세션만 지운다. 같은 계정의 앱 세션까지 끊지 않도록 scope 는 local.
-    await supabase.auth.signOut({ scope: "local" });
-    return NextResponse.json({ error: NOT_ADMIN_MESSAGE }, { status: 403 });
+  const userInfo = { id: data.user?.id, email: data.user?.email };
+  if (await isAdmin(supabase, data.session.user.id)) {
+    return NextResponse.json({
+      accessToken: data.session.access_token,
+      expiresAt: data.session.expires_at ?? null,
+      user: userInfo,
+      redirectTo: null,
+    });
   }
 
-  return NextResponse.json({
-    accessToken: data.session.access_token,
-    expiresAt: data.session.expires_at ?? null,
-    user: { id: data.user?.id, email: data.user?.email },
-  });
+  // 비관리자라도 이메일이 brands.contact_email 과 같으면 브랜드 계정 — /trend-track 만 쓴다.
+  const brand = await resolveBrandAccount(data.session.user.email);
+  if (brand) {
+    return NextResponse.json({
+      accessToken: data.session.access_token,
+      expiresAt: data.session.expires_at ?? null,
+      user: userInfo,
+      redirectTo: BRAND_HOME,
+      brandId: brand.brandId,
+    });
+  }
+
+  // 이 브라우저 세션만 지운다. 같은 계정의 앱 세션까지 끊지 않도록 scope 는 local.
+  await supabase.auth.signOut({ scope: "local" });
+  return NextResponse.json({ error: NOT_ADMIN_MESSAGE }, { status: 403 });
 }

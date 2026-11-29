@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LogOut, Sparkles } from "lucide-react";
 import { NAVBAR_LINKS as LINKS } from "./nav-links";
-import { logout } from "@/lib/auth-client";
+import { authFetch, logout } from "@/lib/auth-client";
 
 /**
  * 전역 상단 내비게이션.
@@ -25,6 +25,26 @@ export default function NavBar() {
   const pathname = usePathname();
   const router = useRouter();
   const [isSigningOut, setIsSigningOut] = useState(false);
+  // 브랜드 계정(관리자가 아닌 세션)은 /trend-track 만 쓰므로 라우트 링크를 숨긴다. 그 화면에서만 확인한다.
+  const [isBrandAccount, setIsBrandAccount] = useState(false);
+  const onTrendTrack = pathname === "/trend-track" || pathname.startsWith("/trend-track/");
+
+  useEffect(() => {
+    if (!onTrendTrack) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await authFetch("/api/trend-track/me", { redirectOnUnauthorized: false });
+        const data = res.ok ? await res.json() : null;
+        if (!cancelled) setIsBrandAccount(data?.account?.isAdmin === false);
+      } catch {
+        if (!cancelled) setIsBrandAccount(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [onTrendTrack]);
 
   // /test-demo 는 로그인 없이 보는 공개 페이지라 띄우지 않는다
   if (pathname === "/login" || pathname.startsWith("/login/") || pathname === "/test-demo") return null;
@@ -58,7 +78,7 @@ export default function NavBar() {
       </Link>
 
       <div className="flex items-center gap-1 min-w-0 overflow-x-auto vt-scroll">
-        {LINKS.map(({ href, label, icon: Icon, title, match }) => {
+        {(onTrendTrack && isBrandAccount ? [] : LINKS).map(({ href, label, icon: Icon, title, match }) => {
           const active = isActive(pathname, match);
           return (
             <Link

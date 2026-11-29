@@ -10,6 +10,7 @@ Next.js 16 (App Router) + Supabase 기반 가상 피팅 플랫폼.
 | --- | --- |
 | `/` | **VTON 스튜디오** — 배경 + 실사 캐릭터 + 다중 가먼트 레이어를 조합하는 한글 UI. 레이어 순서대로 FASHN try-on 을 연쇄 호출한다. |
 | `/login` | **로그인** — Supabase Auth 이메일/비밀번호 폼(본문 중앙 정렬). 유일한 공개 라우트. |
+| `/trend-track` | **Trend Tracking** — 브랜드 계정(비관리자 + 이메일이 `brands.contact_email` 과 같은 계정)이 로그인하면 오는 화면. 자기 브랜드 상품을 초성 · 품번으로 찾아 저장된 Style ID 와 설명, 선택한 상품들의 공통 스타일을 본다. 관리자는 `?brandId=` 로 브랜드를 지정한다. |
 | `/tryon` | **FASHN Try-On 데모** — 원본 `tryon-nextjs-app` 을 그대로 이식한 단일 가먼트 데모(모델/가먼트 업로드, 파라미터 컨트롤, 결과 갤러리, 모델 버전 비교 슬라이더). |
 | `/mov` | **Portrait Studio** — 배경 애니메이션 24종 위에 배경 제거된 캐릭터를 등장시켜 세로 영상(webm)을 만든다. `style-ID-movie-studio` 이식. → [docs/portrait-studio.md](docs/portrait-studio.md) |
 | `/api-playground` | **API 플레이그라운드** — 네이버 쇼핑(커머스) API 호출 테스트를 중심으로 임의의 RESTful 엔드포인트를 호출하고 응답을 보는 콘솔. → [아래 절](#api-플레이그라운드-api-playground) |
@@ -100,6 +101,8 @@ npm run dev    # http://localhost:8920
   → [API 플레이그라운드 · 환경 변수](#환경-변수-1)
 
 ## 인증
+
+**브랜드 계정** — 관리자가 아니면서 이메일이 어떤 `brands.contact_email` 과 같은(대소문자 · 앞뒤 공백 무시) 계정은 로그인할 수 있지만(`lib/supabase/brand-gate.ts`) `/trend-track` 과 `/api/trend-track/*` 만 쓴다. 다른 페이지는 `/trend-track` 으로 돌려보내고, 기존 관리자 API 는 계속 401 이다.
 
 브라우저는 **Supabase SDK 를 직접 호출하지 않는다.** 모든 Supabase 접근은 API 를
 거치고, API 호출은 `Authorization: Bearer <access_token>` 으로 인증한다.

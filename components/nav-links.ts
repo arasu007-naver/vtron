@@ -27,6 +27,7 @@ import {
   PlayCircle,
   ScrollText,
   Search,
+  TrendingUp,
 } from "lucide-react";
 
 export const NAV_LINKS = [
@@ -149,6 +150,12 @@ export const NAV_LINKS = [
     label: "프롬프트 디버그",
     icon: Bug,
     title: "관찰 프롬프트 버전을 골라 흐름도와 원문을 나란히 보고, 흐름도의 단계를 누르면 그 절로 커서가 간다",
+  },
+  {
+    href: "/trend-track",
+    label: "Trend Tracking",
+    icon: TrendingUp,
+    title: "브랜드 계정이 자기 브랜드 상품의 Style ID 와 여러 상품의 공통 스타일을 본다",
   },
   {
     href: "/md-viewer",

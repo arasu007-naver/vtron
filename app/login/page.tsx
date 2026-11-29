@@ -42,10 +42,10 @@ function LoginForm() {
     try {
       // 브라우저는 Supabase SDK 를 직접 호출하지 않는다.
       // /api/auth/login 이 대신 로그인하고 세션 쿠키 + access token 을 돌려준다.
-      await login(email.trim(), password);
+      const result = await login(email.trim(), password);
 
-      // 세션 쿠키가 반영된 상태로 원래 가려던 경로를 다시 렌더링한다.
-      router.replace(nextPath);
+      // 세션 쿠키가 반영된 상태로 원래 가려던 경로를 다시 렌더링한다. 브랜드 계정은 서버가 정한 곳으로.
+      router.replace(typeof result?.redirectTo === "string" ? result.redirectTo : nextPath);
       router.refresh();
     } catch (err) {
       setError(

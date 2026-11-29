@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { NOT_ADMIN_ERROR, isAdmin } from "@/lib/supabase/admin-gate";
+import { BRAND_HOME, resolveBrandAccount } from "@/lib/supabase/brand-gate";
 import {
   SUPABASE_PUBLIC_KEY,
   SUPABASE_URL,
@@ -95,7 +96,14 @@ export async function proxy(request: NextRequest) {
     );
   }
 
-  if (user && !(await isAdmin(supabase, user.id))) {
+  const admin = user ? await isAdmin(supabase, user.id) : false;
+
+  if (user && !admin) {
+    // 브랜드 계정(contact_email 일치)은 /trend-track 만 쓴다. 다른 페이지는 그리로 돌려보낸다.
+    if (await resolveBrandAccount(user.email)) {
+      const inBrandHome = pathname === BRAND_HOME || pathname.startsWith(`${BRAND_HOME}/`);
+      return inBrandHome ? response : redirectTo(request, BRAND_HOME);
+    }
     await supabase.auth.signOut({ scope: "local" });
     // signOut 이 setAll 로 `response` 에 지운 쿠키를 실었다. 리다이렉트 응답에 옮겨야 브라우저에 반영된다.
     const redirect = redirectTo(request, "/login", { error: NOT_ADMIN_ERROR });
