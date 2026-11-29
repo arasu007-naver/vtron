@@ -337,15 +337,15 @@ export async function resumeJob(callId: string): Promise<{ reprimed: number; req
   await update(reprime, { status: "prime", prime_group: null, prime_target: null });
   await update(requeue, { status: "queued" });
 
-  // 웹훅 상태 초기화 — 작업이 다시 끝나면(finished_at) 발송 대상이 된다
+  const { error } = await db.rpc("api_call_job_refresh", { p_call_id: callId });
+  if (error) throw new Error(`작업 상태 갱신 실패: ${error.message}`);
+
+  // 웹훅 상태 초기화 — refresh가 finished_at을 null로 돌린 뒤에 해야 이전 결과로 발송되지 않는다
   const { error: whError } = await db
     .from(API_CALL_LOG_TABLE)
     .update({ webhook_status: "pending", webhook_attempts: 0, webhook_next_at: null, webhook_sent_at: null, webhook_last_error: null })
     .eq("id", callId)
     .not("webhook_url", "is", null);
   if (whError) throw new Error(`웹훅 상태 초기화 실패: ${whError.message}`);
-
-  const { error } = await db.rpc("api_call_job_refresh", { p_call_id: callId });
-  if (error) throw new Error(`작업 상태 갱신 실패: ${error.message}`);
   return { reprimed: reprime.length, requeued: requeue.length, skipped };
 }
