@@ -11,6 +11,7 @@ Next.js 16 (App Router) + Supabase 기반 가상 피팅 플랫폼.
 | `/` | **VTON 스튜디오** — 배경 + 실사 캐릭터 + 다중 가먼트 레이어를 조합하는 한글 UI. 레이어 순서대로 FASHN try-on 을 연쇄 호출한다. |
 | `/login` | **로그인** — Supabase Auth 이메일/비밀번호 폼(본문 중앙 정렬). 유일한 공개 라우트. |
 | `/trend-track` | **Trend Tracking** — 브랜드 계정(비관리자 + 이메일이 `brands.contact_email` 과 같은 계정)이 로그인하면 오는 화면. 자기 브랜드 상품을 초성 · 품번으로 찾아 저장된 Style ID 와 설명, 선택한 상품(1개부터)의 스타일 · 공통 스타일을 본다. 관리자는 `?brandId=` 로 브랜드를 지정한다. **지금은 데모 모드가 기본**이다 — 브랜드는 "쿨라"로 고정, 상품은 arasu007@hanmail.net 이 `/admin/api-log` 에서 업체 "쿨라 주식회사" 로 추출한 상품(`lib/trend-track/demo.ts`). `TREND_TRACK_DEMO=off` 면 브랜드 카탈로그로 돌아간다. |
+| `/brand-flow` | **Brand Flow** — 관리자 전용 데모. 활성 업체를 고르고 CSV 를 올리면(`POST /api/admin/business-users/:id/jobs`) 작업 진행 SSE(`GET /api/admin/business-users/:id/jobs/:jobId/stream`)가 슬라이드로 흘러오고, 스타일이 추출된 상품이 카드로 쌓인다. 카드에 마우스를 올리면 사진 \| 추론 응답 모달. 세 블록을 계단식으로 놓고 SVG edge 로 잇는다. |
 | `/tryon` | **FASHN Try-On 데모** — 원본 `tryon-nextjs-app` 을 그대로 이식한 단일 가먼트 데모(모델/가먼트 업로드, 파라미터 컨트롤, 결과 갤러리, 모델 버전 비교 슬라이더). |
 | `/mov` | **Portrait Studio** — 배경 애니메이션 24종 위에 배경 제거된 캐릭터를 등장시켜 세로 영상(webm)을 만든다. `style-ID-movie-studio` 이식. → [docs/portrait-studio.md](docs/portrait-studio.md) |
 | `/api-playground` | **API 플레이그라운드** — 네이버 쇼핑(커머스) API 호출 테스트를 중심으로 임의의 RESTful 엔드포인트를 호출하고 응답을 보는 콘솔. → [아래 절](#api-플레이그라운드-api-playground) |

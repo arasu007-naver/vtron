@@ -28,6 +28,7 @@ import {
   ScrollText,
   Search,
   TrendingUp,
+  Workflow,
 } from "lucide-react";
 
 export const NAV_LINKS = [
@@ -138,6 +139,12 @@ export const NAV_LINKS = [
     label: "API 로그",
     icon: ScrollText,
     title: "API 키를 발급한 업체별 대량 Style ID 호출(CSV)과 상품마다 Style ID · 추출 요소를 본다. CSV 를 올려 그 업체로 호출할 수도 있다",
+  },
+  {
+    href: "/brand-flow",
+    label: "Brand Flow",
+    icon: Workflow,
+    title: "CSV 상품 등록 → 스타일 추출 스트림 → 추출 상품 카드로 이어지는 브랜드 서비스 흐름을 한 화면에서 본다",
   },
   {
     href: "/api-demo",
