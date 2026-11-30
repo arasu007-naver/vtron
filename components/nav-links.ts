@@ -177,7 +177,7 @@ export type NavHref = (typeof NAV_LINKS)[number]["href"];
 type NavLink = (typeof NAV_LINKS)[number];
 
 /** 상단 NavBar 에 둘 링크 — 순서대로. label 을 주면 NavBar 에서만 그 이름을 쓰고, match 의 경로에서도 켜진다. */
-const NAVBAR: { href: NavHref; label?: string; match?: string[] }[] = [{ href: "/admin/api-log" }];
+const NAVBAR: { href: NavHref; label?: string; match?: string[] }[] = [{ href: "/brand-flow" }];
 
 export interface NavBarLink {
   href: NavHref;
