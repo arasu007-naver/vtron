@@ -3,9 +3,10 @@
 import { useRef, useState } from "react";
 import { FileUp, Loader2 } from "lucide-react";
 import { authFetch } from "@/lib/auth-client";
+import { isCsvFile } from "@/lib/brand-flow/csv-file";
 import { FLOW_PRIMARY_BTN, NODE_TITLE, type FlowJob } from "./types";
 
-/** 블록 A — 상품 등록: CSV 를 고르면 곧바로 POST /api/admin/business-users/:id/jobs */
+/** 블록 A — 파일 선택: CSV 를 고르면 곧바로 POST /api/admin/business-users/:id/jobs */
 export function UploadNode({
   bizId,
   disabled,
@@ -25,6 +26,8 @@ export function UploadNode({
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const blocked = disabled || uploading || !bizId;
 
   const upload = async (file: File) => {
     if (!bizId) return;
@@ -47,9 +50,18 @@ export function UploadNode({
     }
   };
 
+  const onDropFile = (file: File | undefined) => {
+    if (!file || blocked) return;
+    if (!isCsvFile(file)) {
+      setError("CSV 파일만 올릴 수 있습니다.");
+      return;
+    }
+    void upload(file);
+  };
+
   return (
     <>
-      <div className={NODE_TITLE}>상품 등록</div>
+      <div className={NODE_TITLE}>파일 선택</div>
       <div className="p-[29px] flex flex-col gap-[22px]">
         <div className="text-[21.5px] text-[#8E96A2]">상품 목록</div>
         <input
@@ -63,10 +75,36 @@ export function UploadNode({
             if (f) void upload(f);
           }}
         />
-        <button type="button" className={`${FLOW_PRIMARY_BTN} self-start`} disabled={disabled || uploading || !bizId} onClick={() => fileRef.current?.click()}>
+        <button type="button" className={`${FLOW_PRIMARY_BTN} self-start`} disabled={blocked} onClick={() => fileRef.current?.click()}>
           {uploading ? <Loader2 className="w-[29px] h-[29px] animate-spin" /> : <FileUp className="w-[29px] h-[29px]" />}
           CSV 선택
         </button>
+        <div
+          data-upload-dropzone
+          className={`flex flex-col items-center justify-center gap-[11px] rounded-[22px] border-2 border-dashed px-[29px] py-[40px] text-center cursor-pointer ${
+            dragging ? "border-[#9747FF] bg-[#F3EEFF]" : "border-[#D9CFFF] bg-[#FAF8FF] hover:bg-[#F3EEFF]"
+          } ${blocked ? "opacity-50" : ""}`}
+          onClick={() => {
+            if (!blocked) fileRef.current?.click();
+          }}
+          onDragEnter={(e) => {
+            e.preventDefault();
+            if (!blocked) setDragging(true);
+          }}
+          onDragOver={(e) => {
+            e.preventDefault();
+            if (!blocked) setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragging(false);
+            onDropFile(e.dataTransfer.files?.[0]);
+          }}
+        >
+          <FileUp className="w-[43px] h-[43px] text-[#9747FF]" />
+          <span className="text-[21.5px] font-semibold text-[#101317]">CSV 파일을 여기에 끌어놓기</span>
+        </div>
         {error && <p className="text-[21.5px] text-[#E52E2E] break-words">{error}</p>}
         {job && !error && (
           <dl className="grid grid-cols-[max-content_1fr] gap-x-[22px] gap-y-[7px] text-[21.5px]">
