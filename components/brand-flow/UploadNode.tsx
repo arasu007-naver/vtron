@@ -81,7 +81,7 @@ export function UploadNode({
         </button>
         <div
           data-upload-dropzone
-          className={`flex flex-col items-center justify-center gap-[11px] rounded-[22px] border-2 border-dashed px-[29px] py-[40px] text-center cursor-pointer ${
+          className={`flex flex-col items-center justify-center gap-[11px] rounded-[22px] border-2 border-dashed px-[29px] py-[40px] text-center break-words cursor-pointer ${
             dragging ? "border-[#9747FF] bg-[#F3EEFF]" : "border-[#D9CFFF] bg-[#FAF8FF] hover:bg-[#F3EEFF]"
           } ${blocked ? "opacity-50" : ""}`}
           onClick={() => {

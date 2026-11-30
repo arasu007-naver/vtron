@@ -70,13 +70,13 @@ export default function BrandFlowPage() {
       </header>
 
       <div className="flex-1 min-h-0 overflow-auto">
-        <div ref={canvasRef} className="relative min-w-[2653px] min-h-[2657px] w-full h-full">
+        <div ref={canvasRef} className="relative min-w-[1606px] min-h-[2657px] w-full h-full">
           <FlowEdges canvasRef={canvasRef} nodes={nodes} active={{ "upload-stream": uploading || connected }} />
           <div
             ref={uploadRef}
             data-flow-node="upload"
             className={NODE_CLASS}
-            style={{ left: 83, top: 77, width: 1120 }}
+            style={{ left: 83, top: 77, width: 373 }}
           >
             <UploadNode
               bizId={bizId}
@@ -87,7 +87,7 @@ export default function BrandFlowPage() {
               onUploadingChange={setUploading}
             />
           </div>
-          <div className="absolute flex flex-col" style={{ left: 1368, top: 551, width: 1202 }}>
+          <div className="absolute flex flex-col" style={{ left: 621, top: 551, width: 902 }}>
             <div ref={streamRef} data-flow-node="stream" className={NODE_BOX_CLASS}>
               <StreamNode key={`${bizId}:${job?.id}`} bizId={bizId} jobId={job?.id ?? null} onConnectedChange={setConnected} />
             </div>

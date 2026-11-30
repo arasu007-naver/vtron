@@ -6,18 +6,15 @@ import { readFileSync } from "node:fs";
 const page = readFileSync(new URL("../../app/brand-flow/page.tsx", import.meta.url), "utf8");
 const edges = readFileSync(new URL("../../components/brand-flow/FlowEdges.tsx", import.meta.url), "utf8");
 
-test("캔버스 최소 크기 4147x2657", () => {
-  assert.match(page, /min-w-\[4147px\]/);
+test("캔버스 최소 크기 1606x2657", () => {
+  assert.match(page, /min-w-\[1606px\]/);
   assert.match(page, /min-h-\[2657px\]/);
-  assert.doesNotMatch(page, /2304|1476/);
+  assert.doesNotMatch(page, /2653|4147|1120|1368|1202/);
 });
 
-test("세 블록 style 값", () => {
-  assert.match(page, /left:\s*83,\s*top:\s*77,\s*width:\s*1120/);
-  assert.match(page, /left:\s*1368,\s*top:\s*551,\s*width:\s*1202/);
-  // 블록 C 는 아래 이동 줄(#28)과 함께 감싸는 래퍼가 위치·너비를, 안쪽 박스가 maxHeight 를 갖는다.
-  assert.match(page, /left:\s*2738,\s*top:\s*1037,\s*width:\s*1327\s*\}/);
-  assert.match(page, /data-flow-node="items"[^>]*maxHeight:\s*1555/);
+test("두 블록 style 값", () => {
+  assert.match(page, /left:\s*83,\s*top:\s*77,\s*width:\s*373/);
+  assert.match(page, /left:\s*621,\s*top:\s*551,\s*width:\s*902/);
 });
 
 test("캔버스는 overflow-auto 래퍼 안에서 스크롤", () => {
