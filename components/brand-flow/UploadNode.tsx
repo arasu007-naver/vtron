@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { FileUp, Loader2 } from "lucide-react";
 import { authFetch } from "@/lib/auth-client";
+import { isCsvFile } from "@/lib/brand-flow/csv-file";
 import { FLOW_PRIMARY_BTN, NODE_TITLE, type FlowJob } from "./types";
 
 /** 블록 A — 파일 선택: CSV 를 고르면 곧바로 POST /api/admin/business-users/:id/jobs */
@@ -51,7 +52,7 @@ export function UploadNode({
 
   const onDropFile = (file: File | undefined) => {
     if (!file || blocked) return;
-    if (!file.name.toLowerCase().endsWith(".csv") && file.type !== "text/csv") {
+    if (!isCsvFile(file)) {
       setError("CSV 파일만 올릴 수 있습니다.");
       return;
     }
