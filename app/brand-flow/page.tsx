@@ -15,7 +15,7 @@ const DEMO_BUSINESS_NAME = "쿨라 주식회사";
 
 /**
  * Task Flow(/brand-flow) — CSV 상품 등록 → 작업 진행 스트림(SSE) → 브랜드 서비스 흐름을 한 화면에. 업체는 "쿨라 주식회사"로 고정(업체 칩 없음).
- * 두 블록(A 파일 선택 · B Response Stream Receiver)을 계단식으로 놓고 SVG edge 로 잇는다. B 아래 화살표로 /admin/api-log 이동.
+ * 두 블록(A 파일 선택 · B Response Stream Receiver)을 계단식으로 놓고 SVG edge 로 잇는다. B 아래 오른쪽 화살표로 /admin/api-log 이동.
  */
 export default function BrandFlowPage() {
   const [bizId, setBizId] = useState<string | null>(null);
@@ -91,7 +91,7 @@ export default function BrandFlowPage() {
             <div ref={streamRef} data-flow-node="stream" className={NODE_BOX_CLASS}>
               <StreamNode key={`${bizId}:${job?.id}`} bizId={bizId} jobId={job?.id ?? null} onConnectedChange={setConnected} />
             </div>
-            <div data-flow-stream-footer className="mt-[32px] flex items-center justify-start bg-transparent">
+            <div data-flow-stream-footer className="mt-[32px] flex items-center justify-end bg-transparent">
               <Link
                 href="/admin/api-log"
                 data-flow-api-log-link

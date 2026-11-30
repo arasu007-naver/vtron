@@ -38,4 +38,6 @@ test("블록 B 아래 이동 줄과 링크", () => {
   assert.doesNotMatch(page, /data-flow-items-footer|itemsRef|ItemsNode|data-flow-node="items"/);
   assert.ok(page.indexOf("data-flow-stream-footer") > page.indexOf("ref={streamRef}"));
   assert.match(stream, /NODE_TITLE\}>Response Stream Receiver</);
+  assert.match(page, /data-flow-stream-footer className="[^"]*justify-end/);
+  assert.doesNotMatch(page, /data-flow-stream-footer className="[^"]*justify-start/);
 });
