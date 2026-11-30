@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, FileUp, Link2, RefreshCw, RotateCcw, ScrollText, Search, XCircle } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileUp, Frame, Link2, RefreshCw, RotateCcw, ScrollText, Search, XCircle } from "lucide-react";
 import { authFetch } from "@/lib/auth-client";
 import { ItemCard, type JobItem } from "@/components/api-log/ItemCard";
 import { PRIMARY_BTN, SECONDARY_BTN, StatusBadge, formatDateTime } from "@/components/api-mng/ui";
@@ -424,6 +424,35 @@ async function fetchJobItems(bizId: string, jobId: string, filter: ItemFilter, o
 /** 선택한 호출의 상품 목록 — 호출이 바뀌면 key 로 새로 만든다. [완료] · [실패] 레이블로 거른다 */
 function JobItems({ bizId, job, polling }: { bizId: string; job: Job; polling: boolean }) {
   const [filter, setFilter] = useState<ItemFilter>("ok");
+  // 대표 의복 영역 다시 찾기 — 완료됐는데 prime_region 이 빈 상품만 (끝나면 목록을 다시 읽는다)
+  const [filling, setFilling] = useState(false);
+  const [fillNote, setFillNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const fillRegions = async () => {
+    setFilling(true);
+    setFillNote(null);
+    try {
+      const res = await authFetch(`/api/admin/business-users/${bizId}/jobs/${job.id}/prime-region`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok || data.error) throw new Error(data.error || `HTTP ${res.status}`);
+      const rest = [
+        data.notFound && `못 찾음 ${data.notFound}`,
+        data.noImage && `사진 없음 ${data.noImage}`,
+        data.failed && `실패 ${data.failed}`,
+      ].filter(Boolean);
+      setFillNote({
+        ok: !data.failed && !data.halted,
+        text: (data.missing
+          ? `영역이 빈 상품 ${data.missing}개 중 ${data.filled}개를 채웠습니다${rest.length ? ` (${rest.join(" · ")})` : ""}.${data.errors?.length ? ` ${data.errors[0]}` : ""}`
+          : "영역이 빈 완료 상품이 없습니다.") + (data.halted ? " 서버 점검 중 — API 크레딧이 소진되어 멈췄습니다." : ""),
+      });
+      if (data.filled) setReloadKey((k) => k + 1);
+    } catch (err) {
+      setFillNote({ ok: false, text: err instanceof Error ? err.message : "영역을 다시 찾지 못했습니다." });
+    } finally {
+      setFilling(false);
+    }
+  };
   const filterBtn = (f: ItemFilter, label: string, count: number) => (
     <button
       type="button"
@@ -456,9 +485,22 @@ function JobItems({ bizId, job, polling }: { bizId: string; job: Job; polling: b
             <RefreshCw className="w-3 h-3 animate-spin" /> 진행 중 — {POLL_MS / 1000}초마다 갱신
           </span>
         )}
+        {!polling && job.item_done > 0 && (
+          <button
+            type="button"
+            onClick={fillRegions}
+            disabled={filling}
+            title="완료된 상품 중 대표 의복 영역(사진 위 보라색 프레임)이 비어 있는 것을 다시 찾습니다"
+            className="flex items-center gap-1 px-2 py-0.5 rounded-full border border-[#E4D8FF] bg-[#F5F0FF] text-[#7A2CEE] hover:bg-[#EDE4FF] cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+          >
+            <Frame className={`w-3 h-3 ${filling ? "animate-pulse" : ""}`} />
+            {filling ? "영역 찾는 중…" : "영역 다시 찾기"}
+          </button>
+        )}
         <span className="ml-auto font-mono text-[11px] text-[#8E96A2]">{job.id}</span>
+        {fillNote && <p className={`basis-full text-[12px] ${fillNote.ok ? "text-[#0E8A42]" : "text-[#E52E2E]"}`}>{fillNote.text}</p>}
       </div>
-      <ItemList key={filter} bizId={bizId} job={job} filter={filter} polling={polling} />
+      <ItemList key={`${filter}-${reloadKey}`} bizId={bizId} job={job} filter={filter} polling={polling} />
     </>
   );
 }

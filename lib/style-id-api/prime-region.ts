@@ -4,6 +4,7 @@ import sharp from "sharp";
 import { anthropicApiKey, anthropicClientOptions, geminiApiKey, MISSING_KEY_MESSAGE } from "@/lib/style-ex/api-key";
 import { geminiVisionModel } from "@/lib/style-ex/extract";
 import { findPrimeBox, requestGeminiBox, validBox } from "./prime-region-core";
+import { creditErrorFrom, noteCreditExhausted } from "./credits-core";
 
 /**
  * 대표 의복 영역 (api_call_items.prime_region) — 판정에 쓴 대표 의복이 사진의 어디에 있는지 박스 하나.
@@ -112,7 +113,11 @@ async function boxByClaude(image: Buffer, what: string) {
       ],
     },
     { timeout: TIMEOUT_MS }
-  );
+  ).catch((e: unknown) => {
+    const credit = creditErrorFrom("anthropic", e);
+    if (credit) noteCreditExhausted(credit);
+    throw credit ?? e;
+  });
   if (response.stop_reason === "refusal") throw new Error("모델이 대표 의복 영역 찾기를 거절했습니다.");
   const text = response.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
   const parsed = JSON.parse(text) as { found?: boolean; box?: number[] };
