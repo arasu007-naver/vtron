@@ -4,7 +4,7 @@ import NavBar from "@/components/NavBar";
 import ChatAgent from "@/components/ChatAgent";
 
 export const metadata: Metadata = {
-  title: "VTON Studio — Virtual Try-On Platform",
+  title: "STMX Biz Platform",
   description: "배경 + 실사 캐릭터 + 다중 가먼트(Garments)를 결합한 AI 가상 피팅 스튜디오",
 };
 
