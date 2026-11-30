@@ -3,15 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { authFetch } from "@/lib/auth-client";
 import { ProductImage, type JobItem } from "@/components/api-log/ItemCard";
-import { SECONDARY_BTN } from "@/components/api-mng/ui";
 import { ItemHoverModal } from "./ItemHoverModal";
-import { NODE_TITLE } from "./types";
+import { FLOW_SECONDARY_BTN, NODE_TITLE } from "./types";
 
 const PAGE = 20;
 const DEBOUNCE_MS = 1000;
-const HOVER_MS = 150;
 
-/** 블록 C — 스타일이 추출된 상품 카드 목록 (/admin/api-log 의 filter=ok 와 같은 데이터) */
+/** 블록 C — 스타일이 추출된 상품 목록 (/admin/api-log 의 filter=ok 와 같은 데이터) */
 export function ItemsNode({
   bizId,
   jobId,
@@ -74,53 +72,36 @@ export function ItemsNode({
     return () => clearTimeout(t);
   }, [doneTick, load]);
 
-  // hover 모달 — 열고 닫을 때 150ms 지연, 모달로 옮겨도 유지
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const clear = () => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-  };
-  const scheduleOpen = (seq: number) => {
-    clear();
-    timer.current = setTimeout(() => setOpenSeq(seq), HOVER_MS);
-  };
-  const scheduleClose = () => {
-    clear();
-    timer.current = setTimeout(() => setOpenSeq(null), HOVER_MS);
-  };
-  useEffect(() => clear, []);
-  const close = useCallback(() => {
-    clear();
-    setOpenSeq(null);
-  }, []);
+  const close = useCallback(() => setOpenSeq(null), []);
 
   const open = items.find((it) => it.seq === openSeq) ?? null;
 
   return (
     <>
-      <div className={NODE_TITLE}>상품 카드 목록</div>
-      <div className="p-4 flex flex-col gap-3 min-h-0 overflow-y-auto">
+      <div className={NODE_TITLE}>상품 목록</div>
+      <div className="p-[29px] flex flex-col gap-[22px] min-h-0 overflow-y-auto">
         {!jobId ? (
-          <p className="text-[12.5px] text-[#8E96A2]">스타일이 추출된 상품이 카드로 쌓입니다.</p>
+          <p className="text-[22.5px] text-[#8E96A2]">스타일이 추출된 상품이 카드로 쌓입니다.</p>
         ) : loaded && !items.length ? (
-          <p className="text-[12.5px] text-[#8E96A2]">아직 스타일이 추출된 상품이 없습니다.</p>
+          <p className="text-[22.5px] text-[#8E96A2]">아직 스타일이 추출된 상품이 없습니다.</p>
         ) : (
-          <ul className="grid grid-cols-2 xl:grid-cols-3 gap-2.5">
+          <ul className="grid grid-cols-2 gap-[18px]">
             {items.map((it) => (
               <li
                 key={it.seq}
-                tabIndex={0}
                 data-item-card
-                className="rounded-xl border border-[#E5E7EB] bg-white overflow-hidden outline-none focus:ring-2 focus:ring-[#9747FF]/40"
-                onPointerEnter={() => scheduleOpen(it.seq)}
-                onPointerLeave={scheduleClose}
-                onFocus={() => (clear(), setOpenSeq(it.seq))}
-                onBlur={scheduleClose}
+                className="rounded-[22px] border border-[#E5E7EB] bg-white overflow-hidden"
               >
-                <div className="bg-[#F4F5F7]">
+                <button
+                  type="button"
+                  data-item-image
+                  aria-label={`${it.product.name ?? `상품 ${it.seq + 1}`} Style ID 보기`}
+                  className="block w-full bg-[#F4F5F7] cursor-pointer"
+                  onClick={() => setOpenSeq(it.seq)}
+                >
                   <ProductImage src={it.image_src} alt={it.product.name ?? `상품 ${it.seq + 1}`} region={null} />
-                </div>
-                <div className="px-2 py-1.5 text-[11.5px]">
+                </button>
+                <div className="px-[14px] py-[11px] text-[20.5px]">
                   <div className="font-semibold text-[#101317] truncate" title={it.product.name}>
                     {it.product.name ?? "(상품명 없음)"}
                   </div>
@@ -132,12 +113,12 @@ export function ItemsNode({
           </ul>
         )}
         {jobId && items.length < itemDone && (
-          <button type="button" className={`${SECONDARY_BTN} self-center`} onClick={() => void load(limitRef.current + PAGE)}>
+          <button type="button" className={`${FLOW_SECONDARY_BTN} self-center`} onClick={() => void load(limitRef.current + PAGE)}>
             더 보기
           </button>
         )}
       </div>
-      {open && <ItemHoverModal it={open} onPointerEnter={clear} onPointerLeave={scheduleClose} onClose={close} />}
+      {open && <ItemHoverModal it={open} onClose={close} />}
     </>
   );
 }

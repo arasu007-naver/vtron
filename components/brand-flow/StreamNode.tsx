@@ -5,8 +5,7 @@ import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 import { authFetch } from "@/lib/auth-client";
 import { parseSseChunk } from "@/lib/brand-flow/sse";
 import { ProductImage } from "@/components/api-log/ItemCard";
-import { SECONDARY_BTN } from "@/components/api-mng/ui";
-import { JOB_STATUS, NODE_TITLE, type FlowJobStatus } from "./types";
+import { FLOW_SECONDARY_BTN, JOB_STATUS, NODE_TITLE, type FlowJobStatus } from "./types";
 
 const RETRY_MS = 3000;
 const MAX_RETRY = 5;
@@ -166,44 +165,44 @@ export function StreamNode({
   return (
     <>
       <div className={NODE_TITLE}>Stream Receiver</div>
-      <div className="p-4 flex flex-col gap-3 min-h-0">
+      <div className="p-[29px] flex flex-col gap-[22px] min-h-0">
         {!jobId ? (
-          <p className="text-[12.5px] text-[#8E96A2]">상품을 등록하면 스타일 추출 결과가 여기로 흘러옵니다.</p>
+          <p className="text-[22.5px] text-[#8E96A2]">상품을 등록하면 스타일 추출 결과가 여기로 흘러옵니다.</p>
         ) : (
           <>
-            <div className="flex items-center gap-2 text-[12px]">
-              {status && <span className={`px-2 py-0.5 rounded-full font-semibold ${status.tone}`}>{status.label}</span>}
+            <div className="flex items-center gap-[14px] text-[21.5px]">
+              {status && <span className={`px-[14px] py-[4px] rounded-full font-semibold ${status.tone}`}>{status.label}</span>}
               {job && (
                 <span className="tabular-nums text-[#555A64]" data-stream-progress>
                   {processed} / {job.total}
                 </span>
               )}
             </div>
-            <div className="h-1.5 rounded-full bg-[#F0F1F3] overflow-hidden">
+            <div className="h-[11px] rounded-full bg-[#F0F1F3] overflow-hidden">
               <div className="h-full bg-gradient-to-r from-[#9747FF] to-[#FF0099] transition-[width]" style={{ width: `${pct}%` }} />
             </div>
             {lost && (
-              <div className="flex items-center gap-2 text-[12px] text-[#E52E2E]">
+              <div className="flex items-center gap-[14px] text-[21.5px] text-[#E52E2E]">
                 스트림 연결이 끊겼습니다
-                <button type="button" className={SECONDARY_BTN} onClick={() => setAttempt((n) => n + 1)}>
-                  <RefreshCw className="w-3.5 h-3.5" />
+                <button type="button" className={FLOW_SECONDARY_BTN} onClick={() => setAttempt((n) => n + 1)}>
+                  <RefreshCw className="w-[25px] h-[25px]" />
                   다시 연결
                 </button>
               </div>
             )}
-            {finished && !lost && <div className="text-[11.5px] text-[#0E8A42]">스트림 완료</div>}
+            {finished && !lost && <div className="text-[20.5px] text-[#0E8A42]">스트림 완료</div>}
 
-            <div className="overflow-hidden rounded-xl border border-[#F0F1F3]">
+            <div className="overflow-hidden rounded-[22px] border border-[#F0F1F3]">
               {slides.length ? (
                 <div className="flex transition-transform duration-300" style={{ transform: `translateX(-${index * 100}%)` }}>
                   {slides.map((s) => (
-                    <div key={s.seq} data-stream-slide className="w-full flex-none p-3 flex gap-3">
-                      <div className="w-[120px] flex-none bg-[#F4F5F7] rounded-lg overflow-hidden">
+                    <div key={s.seq} data-stream-slide className="w-full flex-none p-[22px] flex gap-[22px]">
+                      <div className="w-[216px] flex-none bg-[#F4F5F7] rounded-[14px] overflow-hidden">
                         <ProductImage src={s.image_src ?? null} alt={s.product?.name ?? `상품 ${s.seq + 1}`} />
                       </div>
-                      <div className="min-w-0 flex-1 text-[12px] flex flex-col gap-1">
+                      <div className="min-w-0 flex-1 text-[21.5px] flex flex-col gap-[7px]">
                         <div className="font-semibold text-[#101317] truncate" title={s.product?.name}>
-                          <span className="text-[#8E96A2] font-normal mr-1">#{s.seq + 1}</span>
+                          <span className="text-[#8E96A2] font-normal mr-[7px]">#{s.seq + 1}</span>
                           {s.product?.name ?? "(상품명 없음)"}
                         </div>
                         {s.status === "failed" ? (
@@ -212,7 +211,7 @@ export function StreamNode({
                           </div>
                         ) : (
                           <>
-                            <div className="font-mono text-[16px] font-bold tracking-wider text-[#101317]">{s.style_id ?? "—"}</div>
+                            <div className="font-mono text-[29px] font-bold tracking-wider text-[#101317]">{s.style_id ?? "—"}</div>
                             {(s.style_ids?.length ?? 0) > 1 && <div className="font-mono text-[#555A64]">{s.style_ids!.join(" · ")}</div>}
                             {s.style?.name && <div className="text-[#555A64]">{s.style.name}</div>}
                           </>
@@ -223,20 +222,20 @@ export function StreamNode({
                   ))}
                 </div>
               ) : (
-                <p className="p-4 text-[12px] text-[#8E96A2]">스타일 추출 결과를 기다리는 중입니다…</p>
+                <p className="p-[29px] text-[21.5px] text-[#8E96A2]">스타일 추출 결과를 기다리는 중입니다…</p>
               )}
             </div>
-            <div className="flex items-center justify-center gap-3 text-[12px]">
-              <button type="button" aria-label="이전" className={SECONDARY_BTN} disabled={index <= 0} onClick={() => go(index - 1)}>
-                <ChevronLeft className="w-4 h-4" />
+            <div className="flex items-center justify-center gap-[22px] text-[21.5px]">
+              <button type="button" aria-label="이전" className={FLOW_SECONDARY_BTN} disabled={index <= 0} onClick={() => go(index - 1)}>
+                <ChevronLeft className="w-[29px] h-[29px]" />
                 이전
               </button>
               <span className="tabular-nums text-[#555A64]" data-stream-counter>
                 {cur ? index + 1 : 0} / {slides.length}
               </span>
-              <button type="button" aria-label="다음" className={SECONDARY_BTN} disabled={index >= slides.length - 1} onClick={() => go(index + 1)}>
+              <button type="button" aria-label="다음" className={FLOW_SECONDARY_BTN} disabled={index >= slides.length - 1} onClick={() => go(index + 1)}>
                 다음
-                <ChevronRight className="w-4 h-4" />
+                <ChevronRight className="w-[29px] h-[29px]" />
               </button>
             </div>
           </>

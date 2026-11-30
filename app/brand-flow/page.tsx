@@ -16,7 +16,7 @@ const DEMO_BUSINESS_NAME = "쿨라 주식회사";
 
 /**
  * Task Flow(/brand-flow) — CSV 상품 등록 → 작업 진행 스트림(SSE) → 스타일 추출 상품 카드로 이어지는 브랜드 서비스 흐름을 한 화면에. 업체는 "쿨라 주식회사"로 고정(업체 칩 없음).
- * 세 블록(A 상품 등록 · B Stream Receiver · C 상품 카드 목록)을 계단식으로 놓고 SVG edge 로 잇는다.
+ * 세 블록(A 상품 등록 · B Stream Receiver · C 상품 목록)을 계단식으로 놓고 SVG edge 로 잇는다.
  */
 export default function BrandFlowPage() {
   const [bizId, setBizId] = useState<string | null>(null);
@@ -87,13 +87,13 @@ export default function BrandFlowPage() {
       </header>
 
       <div className="flex-1 min-h-0 overflow-auto">
-        <div ref={canvasRef} className="relative min-w-[1280px] min-h-[820px] w-full h-full">
+        <div ref={canvasRef} className="relative min-w-[2304px] min-h-[1476px] w-full h-full">
           <FlowEdges canvasRef={canvasRef} nodes={nodes} active={{ "upload-stream": uploading || connected, "stream-items": flash }} />
           <div
             ref={uploadRef}
             data-flow-node="upload"
             className={NODE_CLASS}
-            style={{ left: "2%", top: 24, width: "27%" }}
+            style={{ left: 46, top: 43, width: 622 }}
           >
             <UploadNode
               bizId={bizId}
@@ -108,7 +108,7 @@ export default function BrandFlowPage() {
             ref={streamRef}
             data-flow-node="stream"
             className={NODE_CLASS}
-            style={{ left: "33%", top: 170, width: "29%" }}
+            style={{ left: 760, top: 306, width: 668 }}
           >
             <StreamNode key={`${bizId}:${job?.id}`} bizId={bizId} jobId={job?.id ?? null} onItem={onItem} onDone={onDone} onConnectedChange={setConnected} />
           </div>
@@ -116,7 +116,7 @@ export default function BrandFlowPage() {
             ref={itemsRef}
             data-flow-node="items"
             className={NODE_CLASS}
-            style={{ left: "66%", top: 320, width: "32%", maxHeight: 480 }}
+            style={{ left: 1521, top: 576, width: 737, maxHeight: 864 }}
           >
             <ItemsNode key={`${bizId}:${job?.id}`} bizId={bizId} jobId={job?.id ?? null} itemTick={itemTick} doneTick={doneTick} />
           </div>

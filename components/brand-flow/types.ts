@@ -18,4 +18,10 @@ export interface FlowJob {
 }
 
 export const NODE_CLASS = "absolute bg-white rounded-2xl border border-[#E5E7EB] shadow-sm flex flex-col overflow-hidden";
-export const NODE_TITLE = "px-4 py-2.5 border-b border-[#F0F1F3] text-[13px] font-bold text-[#101317]";
+export const NODE_TITLE = "px-[29px] py-[18px] border-b border-[#F0F1F3] text-[23.5px] font-bold text-[#101317]";
+
+/** brand-flow 전용 버튼 — 공용 PRIMARY_BTN·SECONDARY_BTN 의 1.8배 (모양은 같다) */
+export const FLOW_PRIMARY_BTN =
+  "px-[25px] py-[11px] h-[65px] rounded-[14px] bg-gradient-to-r from-[#9747FF] to-[#FF0099] text-white text-[23.5px] font-bold flex items-center gap-[11px] cursor-pointer disabled:opacity-50";
+export const FLOW_SECONDARY_BTN =
+  "px-[22px] py-[11px] h-[65px] rounded-[14px] bg-white border border-[#E0E3E8] hover:bg-[#F4F5F7] text-[23.5px] font-medium flex items-center gap-[11px] cursor-pointer disabled:opacity-50";

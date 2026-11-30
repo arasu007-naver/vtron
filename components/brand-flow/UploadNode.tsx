@@ -3,8 +3,7 @@
 import { useRef, useState } from "react";
 import { FileUp, Loader2 } from "lucide-react";
 import { authFetch } from "@/lib/auth-client";
-import { PRIMARY_BTN } from "@/components/api-mng/ui";
-import { NODE_TITLE, type FlowJob } from "./types";
+import { FLOW_PRIMARY_BTN, NODE_TITLE, type FlowJob } from "./types";
 
 /** 블록 A — 상품 등록: CSV 를 고르면 곧바로 POST /api/admin/business-users/:id/jobs */
 export function UploadNode({
@@ -51,8 +50,8 @@ export function UploadNode({
   return (
     <>
       <div className={NODE_TITLE}>상품 등록</div>
-      <div className="p-4 flex flex-col gap-3">
-        <div className="text-[12px] text-[#8E96A2]">상품 목록</div>
+      <div className="p-[29px] flex flex-col gap-[22px]">
+        <div className="text-[21.5px] text-[#8E96A2]">상품 목록</div>
         <input
           ref={fileRef}
           type="file"
@@ -64,13 +63,13 @@ export function UploadNode({
             if (f) void upload(f);
           }}
         />
-        <button type="button" className={`${PRIMARY_BTN} self-start`} disabled={disabled || uploading || !bizId} onClick={() => fileRef.current?.click()}>
-          {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileUp className="w-4 h-4" />}
+        <button type="button" className={`${FLOW_PRIMARY_BTN} self-start`} disabled={disabled || uploading || !bizId} onClick={() => fileRef.current?.click()}>
+          {uploading ? <Loader2 className="w-[29px] h-[29px] animate-spin" /> : <FileUp className="w-[29px] h-[29px]" />}
           CSV 선택
         </button>
-        {error && <p className="text-[12px] text-[#E52E2E] break-words">{error}</p>}
+        {error && <p className="text-[21.5px] text-[#E52E2E] break-words">{error}</p>}
         {job && !error && (
-          <dl className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1 text-[12px]">
+          <dl className="grid grid-cols-[max-content_1fr] gap-x-[22px] gap-y-[7px] text-[21.5px]">
             <dt className="text-[#8E96A2]">파일</dt>
             <dd className="text-[#323843] break-all">{job.fileName}</dd>
             <dt className="text-[#8E96A2]">상품 수</dt>

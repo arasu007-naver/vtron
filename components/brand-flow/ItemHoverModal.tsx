@@ -3,16 +3,12 @@
 import { useEffect } from "react";
 import { ProductImage, type JobItem } from "@/components/api-log/ItemCard";
 
-/** 카드 hover 모달 — 왼쪽 상품 이미지 | 오른쪽 스타일 아이디 추론 응답 */
+/** 카드 이미지 클릭 모달 — 왼쪽 상품 이미지 | 오른쪽 스타일 아이디 추론 응답 */
 export function ItemHoverModal({
   it,
-  onPointerEnter,
-  onPointerLeave,
   onClose,
 }: {
   it: JobItem;
-  onPointerEnter: () => void;
-  onPointerLeave: () => void;
   onClose: () => void;
 }) {
   useEffect(() => {
@@ -41,7 +37,13 @@ export function ItemHoverModal({
   const name = it.product.name ?? "(상품명 없음)";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave}>
+    <div
+      data-brand-flow-backdrop
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div
         role="dialog"
         aria-label={`#${it.seq + 1} ${name}`}
