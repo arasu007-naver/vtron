@@ -11,6 +11,11 @@ test("Gemini 응답: 펜스 · 앞뒤 글 · 배열 형태", () => {
   assert.deepEqual(parseGeminiBox('Here: {"box_2d":[100,200,800,900]} done'), want);
   assert.deepEqual(parseGeminiBox('[{"box_2d":[100,200,800,900]}]'), want);
   assert.equal(parseGeminiBox('{"box_2d":null}'), null);
+  // 키 이름이 바뀐 답 (brand-flow-demo-5 #5 에서 실제로 온 {"box": [...]}) · 객체 모양
+  assert.deepEqual(parseGeminiBox('{"box":[100,200,800,900]}'), want);
+  assert.deepEqual(parseGeminiBox('{"bbox":[100,200,800,900]}'), want);
+  assert.deepEqual(parseGeminiBox('{"box_2d":{"ymin":100,"xmin":200,"ymax":800,"xmax":900}}'), want);
+  assert.equal(parseGeminiBox('{"box":null}'), null);
   assert.throws(() => parseGeminiBox("no json"));
   assert.throws(() => parseGeminiBox('{"box_2d":[1,2'));
 });

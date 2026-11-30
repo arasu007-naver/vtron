@@ -137,7 +137,8 @@ async function savePrimeRegion(it: ClaimedItem, run: ApiStyleIdRun, image: Buffe
   if (!input) return;
   const tag = `[style-id-jobs] ${it.call_id}#${it.seq} 대표 의복 영역`;
   try {
-    const region = await locatePrimeRegion({ image, ...input });
+    let why = "";
+    const region = await locatePrimeRegion({ image, ...input, onNoBox: (w) => (why = w) });
     const { data, error } = await getAdminSupabase()
       .from(ITEMS_TABLE)
       .update({ prime_region: region })
@@ -145,7 +146,7 @@ async function savePrimeRegion(it: ClaimedItem, run: ApiStyleIdRun, image: Buffe
       .eq("status", "running")
       .select("id");
     if (error) throw new Error(`${error.message} (0031 을 실행했는지 확인)`);
-    for (const note of primeSaveNotes(region, data?.length)) console.warn(`${tag} ${note}`);
+    for (const note of primeSaveNotes(region, data?.length)) console.warn(`${tag} ${note}${!region && why ? ` — ${why}` : ""}`);
   } catch (e) {
     // 크레딧 소진은 삼키지 않는다 — processItem 이 상품을 큐로 되돌리고 큐를 멈춘다
     if (isCreditExhaustedError(e)) throw e;
