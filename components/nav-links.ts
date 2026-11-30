@@ -142,7 +142,7 @@ export const NAV_LINKS = [
   },
   {
     href: "/brand-flow",
-    label: "Brand Flow",
+    label: "Task Flow",
     icon: Workflow,
     title: "CSV 상품 등록 → 스타일 추출 스트림 → 추출 상품 카드로 이어지는 브랜드 서비스 흐름을 한 화면에서 본다",
   },

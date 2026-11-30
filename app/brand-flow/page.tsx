@@ -11,13 +11,14 @@ import { NODE_CLASS, type FlowJob } from "@/components/brand-flow/types";
 import type { BusinessUser } from "@/types/business-user";
 
 const ITEM_FLASH_MS = 1500;
+/** 시연 업체 — lib/trend-track/demo.ts 의 TREND_DEMO.businessName 과 같은 값(해당 파일은 server-only 라 import 불가). */
+const DEMO_BUSINESS_NAME = "쿨라 주식회사";
 
 /**
- * Brand Flow — CSV 상품 등록 → 작업 진행 스트림(SSE) → 스타일 추출 상품 카드로 이어지는 브랜드 서비스 흐름을 한 화면에.
+ * Task Flow(/brand-flow) — CSV 상품 등록 → 작업 진행 스트림(SSE) → 스타일 추출 상품 카드로 이어지는 브랜드 서비스 흐름을 한 화면에. 업체는 "쿨라 주식회사"로 고정(업체 칩 없음).
  * 세 블록(A 상품 등록 · B Stream Receiver · C 상품 카드 목록)을 계단식으로 놓고 SVG edge 로 잇는다.
  */
 export default function BrandFlowPage() {
-  const [bizList, setBizList] = useState<BusinessUser[]>([]);
   const [bizId, setBizId] = useState<string | null>(null);
   const [bizLoading, setBizLoading] = useState(true);
   const [bizError, setBizError] = useState<string | null>(null);
@@ -31,8 +32,7 @@ export default function BrandFlowPage() {
         if (!res.ok || data.error) throw new Error(data.error || `HTTP ${res.status}`);
         if (cancelled) return;
         const list: BusinessUser[] = (data.items || []).filter((b: BusinessUser) => b.status === "active" && b.token_prefix);
-        setBizList(list);
-        setBizId(list[0]?.id ?? null);
+        setBizId(list.find((b) => b.business_name === DEMO_BUSINESS_NAME)?.id ?? null);
       } catch (err) {
         if (!cancelled) setBizError(err instanceof Error ? err.message : "업체 목록을 불러오지 못했습니다.");
       } finally {
@@ -69,7 +69,7 @@ export default function BrandFlowPage() {
   const itemsRef = useRef<HTMLDivElement>(null);
   const nodes = useMemo(() => ({ upload: uploadRef, stream: streamRef, items: itemsRef }), []);
 
-  const noBiz = !bizLoading && !bizList.length;
+  const noBiz = !bizLoading && !bizError && !bizId;
 
   return (
     <div className="h-full flex flex-col bg-[#F8F9FA] text-[#1D2330] overflow-hidden">
@@ -78,22 +78,10 @@ export default function BrandFlowPage() {
           <div className="w-9 h-9 rounded-xl bg-[rgba(151,71,255,0.12)] text-[#9747FF] flex items-center justify-center">
             <Workflow className="w-5 h-5" />
           </div>
-          <h1 className="text-[18px] font-bold">Brand Flow</h1>
+          <h1 className="text-[18px] font-bold">Task Flow</h1>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          {bizList.map((b) => (
-            <button
-              key={b.id}
-              type="button"
-              onClick={() => setBizId(b.id)}
-              className={`px-3 h-8 rounded-full text-[12.5px] border cursor-pointer ${
-                b.id === bizId ? "bg-[#F5F0FF] border-[#9747FF] text-[#7A2CEE] font-semibold" : "bg-white border-[#E0E3E8] text-[#555A64] hover:bg-[#F4F5F7]"
-              }`}
-            >
-              {b.business_name}
-            </button>
-          ))}
-          {noBiz && <span className="text-[12.5px] text-[#E52E2E]">API 키가 활성인 업체가 없습니다.</span>}
+          {noBiz && <span className="text-[12.5px] text-[#E52E2E]">API 키가 활성인 &apos;쿨라 주식회사&apos; 업체가 없습니다.</span>}
           {bizError && <span className="text-[12.5px] text-[#E52E2E]">{bizError}</span>}
         </div>
       </header>
