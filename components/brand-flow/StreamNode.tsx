@@ -35,7 +35,7 @@ const sleep = (ms: number, signal: AbortSignal) =>
     signal.addEventListener("abort", () => (clearTimeout(t), resolve()), { once: true });
   });
 
-/** 블록 B — Stream Receiver: 관리자 SSE 를 authFetch 로 읽어 슬라이드로 보인다. 작업이 바뀌면 부모가 key 로 새로 mount 한다 */
+/** 블록 B — Response Stream Receiver: 관리자 SSE 를 authFetch 로 읽어 슬라이드로 보인다. 작업이 바뀌면 부모가 key 로 새로 mount 한다 */
 export function StreamNode({
   bizId,
   jobId,
@@ -45,8 +45,8 @@ export function StreamNode({
 }: {
   bizId: string | null;
   jobId: string | null;
-  onItem: () => void;
-  onDone: () => void;
+  onItem?: () => void;
+  onDone?: () => void;
   onConnectedChange: (connected: boolean) => void;
 }) {
   const [slides, setSlides] = useState<StreamItem[]>([]);
@@ -100,13 +100,13 @@ export function StreamNode({
           indexRef.current = countRef.current - 1;
           setIndex(indexRef.current);
         }
-        cbs.current.onItem();
+        cbs.current.onItem?.();
       } else if (name === "done") {
         done = true;
         const d = data as { status: FlowJobStatus };
         setJob((prev) => (prev ? { ...prev, status: d.status } : prev));
         setFinished(true);
-        cbs.current.onDone();
+        cbs.current.onDone?.();
       } else if (name === "timeout") {
         return "reconnect";
       }
@@ -164,7 +164,7 @@ export function StreamNode({
 
   return (
     <>
-      <div className={NODE_TITLE}>Stream Receiver</div>
+      <div className={NODE_TITLE}>Response Stream Receiver</div>
       <div className="p-[29px] flex flex-col gap-[22px] min-h-0">
         {!jobId ? (
           <p className="text-[22.5px] text-[#8E96A2]">상품을 등록하면 스타일 추출 결과가 여기로 흘러옵니다.</p>

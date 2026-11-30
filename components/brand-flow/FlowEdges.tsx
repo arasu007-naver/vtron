@@ -19,10 +19,10 @@ export function FlowEdges({
   active,
 }: {
   canvasRef: RefObject<HTMLDivElement | null>;
-  nodes: { upload: RefObject<HTMLDivElement | null>; stream: RefObject<HTMLDivElement | null>; items: RefObject<HTMLDivElement | null> };
-  active: { "upload-stream": boolean; "stream-items": boolean };
+  nodes: { upload: RefObject<HTMLDivElement | null>; stream: RefObject<HTMLDivElement | null> };
+  active: { "upload-stream": boolean };
 }) {
-  const [d, setD] = useState({ "upload-stream": "", "stream-items": "" });
+  const [d, setD] = useState({ "upload-stream": "" });
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -39,14 +39,13 @@ export function FlowEdges({
       };
       const a = pts(nodes.upload.current);
       const b = pts(nodes.stream.current);
-      const c = pts(nodes.items.current);
-      if (!a || !b || !c) return;
-      setD({ "upload-stream": curve(a.out, b.in), "stream-items": curve(b.out, c.in) });
+      if (!a || !b) return;
+      setD({ "upload-stream": curve(a.out, b.in) });
     };
     compute();
     const ro = new ResizeObserver(compute);
     ro.observe(canvas);
-    for (const r of [nodes.upload, nodes.stream, nodes.items]) if (r.current) ro.observe(r.current);
+    for (const r of [nodes.upload, nodes.stream]) if (r.current) ro.observe(r.current);
     window.addEventListener("resize", compute);
     return () => {
       ro.disconnect();
@@ -61,7 +60,7 @@ export function FlowEdges({
           <path d="M 0 0 L 10 5 L 0 10 z" fill="context-stroke" />
         </marker>
       </defs>
-      {(["upload-stream", "stream-items"] as const).map((k) => (
+      {(["upload-stream"] as const).map((k) => (
         <path
           key={k}
           data-flow-edge={k}

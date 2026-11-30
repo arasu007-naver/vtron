@@ -1,23 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { CircleArrowRight, Workflow } from "lucide-react";
 import { authFetch } from "@/lib/auth-client";
 import { FlowEdges } from "@/components/brand-flow/FlowEdges";
-import { ItemsNode } from "@/components/brand-flow/ItemsNode";
 import { StreamNode } from "@/components/brand-flow/StreamNode";
 import { UploadNode } from "@/components/brand-flow/UploadNode";
 import { NODE_BOX_CLASS, NODE_CLASS, type FlowJob } from "@/components/brand-flow/types";
 import type { BusinessUser } from "@/types/business-user";
 
-const ITEM_FLASH_MS = 1500;
 /** 시연 업체 — lib/trend-track/demo.ts 의 TREND_DEMO.businessName 과 같은 값(해당 파일은 server-only 라 import 불가). */
 const DEMO_BUSINESS_NAME = "쿨라 주식회사";
 
 /**
- * Task Flow(/brand-flow) — CSV 상품 등록 → 작업 진행 스트림(SSE) → 스타일 추출 상품 카드로 이어지는 브랜드 서비스 흐름을 한 화면에. 업체는 "쿨라 주식회사"로 고정(업체 칩 없음).
- * 세 블록(A 파일 선택 · B Stream Receiver · C 상품 목록)을 계단식으로 놓고 SVG edge 로 잇는다.
+ * Task Flow(/brand-flow) — CSV 상품 등록 → 작업 진행 스트림(SSE) → 브랜드 서비스 흐름을 한 화면에. 업체는 "쿨라 주식회사"로 고정(업체 칩 없음).
+ * 두 블록(A 파일 선택 · B Response Stream Receiver)을 계단식으로 놓고 SVG edge 로 잇는다. B 아래 화살표로 /admin/api-log 이동.
  */
 export default function BrandFlowPage() {
   const [bizId, setBizId] = useState<string | null>(null);
@@ -48,27 +46,11 @@ export default function BrandFlowPage() {
   const [job, setJob] = useState<FlowJob | null>(null);
   const [uploading, setUploading] = useState(false);
   const [connected, setConnected] = useState(false);
-  const [itemTick, setItemTick] = useState(0);
-  const [doneTick, setDoneTick] = useState(0);
-  const [flash, setFlash] = useState(false);
-  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const onItem = useCallback(() => {
-    setItemTick((n) => n + 1);
-    setFlash(true);
-    if (flashTimer.current) clearTimeout(flashTimer.current);
-    flashTimer.current = setTimeout(() => setFlash(false), ITEM_FLASH_MS);
-  }, []);
-  const onDone = useCallback(() => setDoneTick((n) => n + 1), []);
-  useEffect(() => () => {
-    if (flashTimer.current) clearTimeout(flashTimer.current);
-  }, []);
 
   const canvasRef = useRef<HTMLDivElement>(null);
   const uploadRef = useRef<HTMLDivElement>(null);
   const streamRef = useRef<HTMLDivElement>(null);
-  const itemsRef = useRef<HTMLDivElement>(null);
-  const nodes = useMemo(() => ({ upload: uploadRef, stream: streamRef, items: itemsRef }), []);
+  const nodes = useMemo(() => ({ upload: uploadRef, stream: streamRef }), []);
 
   const noBiz = !bizLoading && !bizError && !bizId;
 
@@ -88,8 +70,8 @@ export default function BrandFlowPage() {
       </header>
 
       <div className="flex-1 min-h-0 overflow-auto">
-        <div ref={canvasRef} className="relative min-w-[4147px] min-h-[2657px] w-full h-full">
-          <FlowEdges canvasRef={canvasRef} nodes={nodes} active={{ "upload-stream": uploading || connected, "stream-items": flash }} />
+        <div ref={canvasRef} className="relative min-w-[2653px] min-h-[2657px] w-full h-full">
+          <FlowEdges canvasRef={canvasRef} nodes={nodes} active={{ "upload-stream": uploading || connected }} />
           <div
             ref={uploadRef}
             data-flow-node="upload"
@@ -105,19 +87,11 @@ export default function BrandFlowPage() {
               onUploadingChange={setUploading}
             />
           </div>
-          <div
-            ref={streamRef}
-            data-flow-node="stream"
-            className={NODE_CLASS}
-            style={{ left: 1368, top: 551, width: 1202 }}
-          >
-            <StreamNode key={`${bizId}:${job?.id}`} bizId={bizId} jobId={job?.id ?? null} onItem={onItem} onDone={onDone} onConnectedChange={setConnected} />
-          </div>
-          <div className="absolute flex flex-col" style={{ left: 2738, top: 1037, width: 1327 }}>
-            <div ref={itemsRef} data-flow-node="items" className={NODE_BOX_CLASS} style={{ maxHeight: 1555 }}>
-              <ItemsNode key={`${bizId}:${job?.id}`} bizId={bizId} jobId={job?.id ?? null} itemTick={itemTick} doneTick={doneTick} />
+          <div className="absolute flex flex-col" style={{ left: 1368, top: 551, width: 1202 }}>
+            <div ref={streamRef} data-flow-node="stream" className={NODE_BOX_CLASS}>
+              <StreamNode key={`${bizId}:${job?.id}`} bizId={bizId} jobId={job?.id ?? null} onConnectedChange={setConnected} />
             </div>
-            <div data-flow-items-footer className="mt-[32px] flex items-center justify-start bg-transparent">
+            <div data-flow-stream-footer className="mt-[32px] flex items-center justify-start bg-transparent">
               <Link
                 href="/admin/api-log"
                 data-flow-api-log-link
