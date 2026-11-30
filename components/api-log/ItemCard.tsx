@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { boxStyle } from "./prime-box";
+import { frameStyle, photoSize } from "./prime-box";
 import { Eye, ImageOff } from "lucide-react";
 import { FeatureTreeView } from "@/components/style-ex/FeatureTreeView";
 import { ObservationModal } from "@/components/style-ex/ObservationModal";
@@ -81,10 +81,11 @@ export function ProductImage({ src, alt, region }: { src: string | null; alt: st
   }
   // 캐시로 onLoad 를 놓쳐도, mount 시 이미 로드돼 있으면 크기를 바로 채운다
   const imgRef = (img: HTMLImageElement | null) => {
-    if (img && img.complete && img.naturalWidth > 0) setNatural((n) => n ?? { w: img.naturalWidth, h: img.naturalHeight });
+    const n = img && img.complete && img.naturalWidth > 0 ? photoSize(img, null) : null;
+    if (n) setNatural((cur) => cur ?? n);
   };
-  const size = natural ?? (region?.image?.width && region.image.height ? { w: region.image.width, h: region.image.height } : null);
-  const box = boxStyle(region);
+  const size = natural ?? photoSize(null, region);
+  const box = frameStyle(region, size);
   const label = region?.category ?? null;
 
   if (!src || broken) {

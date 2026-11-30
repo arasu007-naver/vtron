@@ -7,6 +7,7 @@ import { MAX_IMAGE_BYTES, runApiStyleId, sniffImage, type ApiStyleIdRun } from "
 import { IMAGE_BUCKET, ITEMS_TABLE, removeImages, type PrimeGroup } from "./jobs";
 import { deliverJobWebhooks } from "./webhook";
 import { locatePrimeRegion, primeGarmentOf, primeRegionEnabled } from "./prime-region";
+import { primeLocateInput, primeSaveNotes } from "./prime-region-core";
 
 /**
  * 대량 Style ID 큐 워커 — 작업마다 두 단계로 돈다 (0025).
@@ -125,13 +126,11 @@ async function saveEvidence(it: ClaimedItem, evidence: ApiStyleIdRun["evidence"]
 async function savePrimeRegion(it: ClaimedItem, run: ApiStyleIdRun, image: Buffer) {
   if (!primeRegionEnabled()) return;
   const garment = primeGarmentOf(run.evidence.observation, run.evidence.styleId?.target_id);
-  const productName = text(it.product.name) || null;
-  const category = garment?.category ?? it.prime_target?.category ?? null;
-  if (!garment && !category && !productName) return;
+  const input = primeLocateInput(garment, it.prime_target?.category, text(it.product.name) || null);
+  if (!input) return;
   const tag = `[style-id-jobs] ${it.call_id}#${it.seq} 대표 의복 영역`;
   try {
-    const region = await locatePrimeRegion({ image, category, descriptor: garment?.descriptor ?? null, productName });
-    if (!region) console.warn(`${tag} 저장 안 함: 모델이 박스를 찾지 못함`);
+    const region = await locatePrimeRegion({ image, ...input });
     const { data, error } = await getAdminSupabase()
       .from(ITEMS_TABLE)
       .update({ prime_region: region })
@@ -139,7 +138,7 @@ async function savePrimeRegion(it: ClaimedItem, run: ApiStyleIdRun, image: Buffe
       .eq("status", "running")
       .select("id");
     if (error) throw new Error(`${error.message} (0031 을 실행했는지 확인)`);
-    if (!data?.length) console.warn(`${tag} 저장 안 함: 행이 이미 running 이 아님`);
+    for (const note of primeSaveNotes(region, data?.length)) console.warn(`${tag} ${note}`);
   } catch (e) {
     console.warn(`${tag} 실패:`, e instanceof Error ? e.message : String(e));
   }

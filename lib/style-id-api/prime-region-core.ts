@@ -47,3 +47,88 @@ export function primeThinkingConfig(env: string | undefined): { thinkingBudget: 
   const n = parseInt(env, 10);
   return Number.isFinite(n) ? { thinkingBudget: n } : undefined;
 }
+
+/** Gemini 박스 호출 — 요청 본문 구성 · 503/429 1회 재시도 · 응답 파싱 (fetch 를 바꿔 끼울 수 있게 서버 의존 없이) */
+export async function requestGeminiBox({
+  model,
+  apiKey,
+  prompt,
+  imageBase64,
+  thinkingEnv,
+  fetchImpl = fetch,
+  retryDelayMs = 1500,
+  timeoutMs = 60_000,
+}: {
+  model: string;
+  apiKey: string;
+  prompt: string;
+  imageBase64: string;
+  thinkingEnv?: string;
+  fetchImpl?: typeof fetch;
+  retryDelayMs?: number;
+  timeoutMs?: number;
+}) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const thinking = primeThinkingConfig(thinkingEnv);
+  const body = JSON.stringify({
+    contents: [{ role: "user", parts: [{ inline_data: { mime_type: "image/jpeg", data: imageBase64 } }, { text: prompt }] }],
+    generationConfig: { temperature: 0, maxOutputTokens: 8192, responseMimeType: "application/json", ...(thinking ? { thinkingConfig: thinking } : {}) },
+  });
+  let res: Response | null = null;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    res = await fetchImpl(url, { method: "POST", headers: { "Content-Type": "application/json" }, body, signal: AbortSignal.timeout(timeoutMs) });
+    if (res.ok || (res.status !== 503 && res.status !== 429) || attempt === 2) break;
+    await new Promise((r) => setTimeout(r, retryDelayMs));
+  }
+  if (!res || !res.ok) throw new Error(`Gemini 대표 의복 영역 호출 실패 (${model}, HTTP ${res?.status}): ${(await res?.text().catch(() => ""))?.slice(0, 300)}`);
+  const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[] };
+  const text = (data.candidates?.[0]?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? "").join("");
+  return { box: parseGeminiBox(text), model };
+}
+
+type Found = { box: number[] | null; model: string };
+
+/** Gemini 우선, 예외 · 형식 오류면 Anthropic 키가 있을 때 Claude 로 한 번 더 */
+export async function findPrimeBox({
+  hasGemini,
+  hasAnthropic,
+  byGemini,
+  byClaude,
+  warn = () => {},
+}: {
+  hasGemini: boolean;
+  hasAnthropic: boolean;
+  byGemini: () => Promise<Found>;
+  byClaude: () => Promise<Found>;
+  warn?: (msg: string) => void;
+}): Promise<Found> {
+  if (!hasGemini) return byClaude();
+  try {
+    const found = await byGemini();
+    if (found.box && !validBox(found.box)) throw new Error("Gemini 박스 형식이 잘못됨");
+    return found;
+  } catch (e) {
+    if (!hasAnthropic) throw e;
+    warn(`Gemini 실패 → Claude 로 다시 찾음: ${e instanceof Error ? e.message : String(e)}`);
+    return byClaude();
+  }
+}
+
+/** savePrimeRegion 이 locatePrimeRegion 에 넘길 입력 — 둘 다(관찰 의복 · 카테고리 · 상품명) 없으면 null */
+export function primeLocateInput(
+  garment: { category: string | null; descriptor: string | null } | null,
+  primeTargetCategory: string | null | undefined,
+  productName: string | null
+) {
+  const category = garment?.category ?? primeTargetCategory ?? null;
+  if (!garment && !category && !productName) return null;
+  return { category, descriptor: garment?.descriptor ?? null, productName };
+}
+
+/** 저장 결과에서 남길 경고 이유 */
+export function primeSaveNotes(region: unknown, updatedRows: number | null | undefined): string[] {
+  const notes: string[] = [];
+  if (!region) notes.push("저장 안 함: 모델이 박스를 찾지 못함");
+  if (!updatedRows) notes.push("저장 안 함: 행이 이미 running 이 아님");
+  return notes;
+}

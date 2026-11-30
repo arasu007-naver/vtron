@@ -34,3 +34,16 @@ export function boxStyle(region: PrimeRegionShape | null | undefined) {
   if (x1 - x0 < 1 || y1 - y0 < 1) return null;
   return { left: `${x0 / 10}%`, top: `${y0 / 10}%`, width: `${(x1 - x0) / 10}%`, height: `${(y1 - y0) / 10}%` };
 }
+
+/** 사진 크기 — 로드된 <img> 의 크기 → 없으면 region.image. onLoad 를 놓쳐도 mount 시 complete 면 바로 얻는다 */
+export function photoSize(
+  img: { complete: boolean; naturalWidth: number; naturalHeight: number } | null | undefined,
+  region: PrimeRegionShape | null | undefined
+): { w: number; h: number } | null {
+  if (img && img.complete && img.naturalWidth > 0) return { w: img.naturalWidth, h: img.naturalHeight };
+  const im = region?.image;
+  return im?.width && im.height ? { w: im.width, h: im.height } : null;
+}
+
+/** 프레임을 그릴지 — 박스가 있고 사진 크기를 알 때만 */
+export const frameStyle = (region: PrimeRegionShape | null | undefined, size: { w: number; h: number } | null) => (size ? boxStyle(region) : null);

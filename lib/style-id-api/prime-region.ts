@@ -3,7 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import sharp from "sharp";
 import { anthropicApiKey, anthropicClientOptions, geminiApiKey, MISSING_KEY_MESSAGE } from "@/lib/style-ex/api-key";
 import { geminiVisionModel } from "@/lib/style-ex/extract";
-import { parseGeminiBox, primeThinkingConfig, validBox } from "./prime-region-core";
+import { findPrimeBox, requestGeminiBox, validBox } from "./prime-region-core";
 
 /**
  * 대표 의복 영역 (api_call_items.prime_region) — 판정에 쓴 대표 의복이 사진의 어디에 있는지 박스 하나.
@@ -62,22 +62,14 @@ async function boxByGemini(image: Buffer, what: string, apiKey: string) {
     (what ? `The garment:\n${what}\n` : "") +
     'Return JSON only: {"box_2d": [ymin, xmin, ymax, xmax]} with coordinates normalized to 0-1000 over the whole image. ' +
     'Cover the whole garment tightly (not the model, not other items). If it is not visible, return {"box_2d": null}.';
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const thinking = primeThinkingConfig(process.env.STYLE_ID_PRIME_REGION_THINKING_BUDGET);
-  const body = JSON.stringify({
-    contents: [{ role: "user", parts: [{ inline_data: { mime_type: "image/jpeg", data: image.toString("base64") } }, { text: prompt }] }],
-    generationConfig: { temperature: 0, maxOutputTokens: 8192, responseMimeType: "application/json", ...(thinking ? { thinkingConfig: thinking } : {}) },
+  return requestGeminiBox({
+    model,
+    apiKey,
+    prompt,
+    imageBase64: image.toString("base64"),
+    thinkingEnv: process.env.STYLE_ID_PRIME_REGION_THINKING_BUDGET,
+    timeoutMs: TIMEOUT_MS,
   });
-  let res: Response | null = null;
-  for (let attempt = 1; attempt <= 2; attempt++) {
-    res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body, signal: AbortSignal.timeout(TIMEOUT_MS) });
-    if (res.ok || (res.status !== 503 && res.status !== 429) || attempt === 2) break;
-    await new Promise((r) => setTimeout(r, 1500));
-  }
-  if (!res || !res.ok) throw new Error(`Gemini 대표 의복 영역 호출 실패 (${model}, HTTP ${res?.status}): ${(await res?.text().catch(() => ""))?.slice(0, 300)}`);
-  const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[] };
-  const text = (data.candidates?.[0]?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? "").join("");
-  return { box: parseGeminiBox(text), model };
 }
 
 const CLAUDE_BOX_SCHEMA = {
@@ -144,20 +136,13 @@ export async function locatePrimeRegion({
   // EXIF 방향을 적용한 사진으로 찾는다 — 브라우저가 보이는 방향과 좌표가 맞게
   const { data: oriented, info } = await sharp(image).rotate().jpeg({ quality: 90 }).toBuffer({ resolveWithObject: true });
   const what = describe(category, descriptor, productName);
-  let found: { box: number[] | null; model: string };
-  if (gemini) {
-    try {
-      found = await boxByGemini(oriented, what, gemini);
-      // 박스가 있는데 형식이 잘못됐으면 Claude 로 한 번 더
-      if (found.box && !validBox(found.box)) throw new Error("Gemini 박스 형식이 잘못됨");
-    } catch (e) {
-      if (!anthropicApiKey()) throw e;
-      console.warn(`[style-id-jobs] 대표 의복 영역 Gemini 실패 → Claude 로 다시 찾음:`, e instanceof Error ? e.message : String(e));
-      found = await boxByClaude(oriented, what);
-    }
-  } else {
-    found = await boxByClaude(oriented, what);
-  }
+  const found = await findPrimeBox({
+    hasGemini: !!gemini,
+    hasAnthropic: !!anthropicApiKey(),
+    byGemini: () => boxByGemini(oriented, what, gemini as string),
+    byClaude: () => boxByClaude(oriented, what),
+    warn: (m) => console.warn(`[style-id-jobs] 대표 의복 영역 ${m}`),
+  });
   const { box: raw, model } = found;
 
   if (!validBox(raw)) return null;
