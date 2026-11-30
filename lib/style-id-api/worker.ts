@@ -8,6 +8,8 @@ import { IMAGE_BUCKET, ITEMS_TABLE, removeImages, type PrimeGroup } from "./jobs
 import { deliverJobWebhooks } from "./webhook";
 import { locatePrimeRegion, primeGarmentOf, primeRegionEnabled } from "./prime-region";
 import { primeLocateInput, primeSaveNotes } from "./prime-region-core";
+import { creditExhaustedSince, isCreditExhaustedError, MAINTENANCE_MESSAGE, type CreditExhaustedError } from "./credits-core";
+import { clearServiceHalt, getServiceHalt, haltService, mayRunQueue } from "./service-halt";
 
 /**
  * 대량 Style ID 큐 워커 — 작업마다 두 단계로 돈다 (0025).
@@ -31,6 +33,11 @@ import { primeLocateInput, primeSaveNotes } from "./prime-region-core";
  * 상품마다 근거(관찰 envelope · 판정 기록 · JEV 결정)도 그 행(observation · scoring · prime_target, 0024)에 남긴다.
  * 추출 결과(성공 · 판정 실패)는 product_style 에도 남긴다 (0029 — 작업 상품 하나에 한 행, target item).
  * 판정에 쓴 대표 의복의 사진 속 영역(prime_region, 0031)도 Vision 모델로 찾아 남긴다 — 화면이 사진 위에 박스로 그린다.
+ *
+ * 외부 API(Gemini · Anthropic · JEV) 크레딧이 소진되면(credits-core.ts) 다른 모델로 넘어가거나 실패로 닫지 않고 멈춘다:
+ * 들고 있던 상품은 큐로 되돌리고(시도 횟수는 세지 않는다) 모든 레인을 세운 뒤 서버 점검 상태를 남긴다(service-halt.ts, 0033).
+ * 점검 중에는 큐를 돌리지 않고, 재시험 시각이 지나면 레인 하나로 시험해 상품 하나를 끝내면 점검을 해제한다.
+ * 응답 스트림은 그동안 "서버 점검 중"을 보낸다(job-stream.ts).
  */
 
 const num = (v: string | undefined, d: number) => {
@@ -140,8 +147,20 @@ async function savePrimeRegion(it: ClaimedItem, run: ApiStyleIdRun, image: Buffe
     if (error) throw new Error(`${error.message} (0031 을 실행했는지 확인)`);
     for (const note of primeSaveNotes(region, data?.length)) console.warn(`${tag} ${note}`);
   } catch (e) {
+    // 크레딧 소진은 삼키지 않는다 — processItem 이 상품을 큐로 되돌리고 큐를 멈춘다
+    if (isCreditExhaustedError(e)) throw e;
     console.warn(`${tag} 실패:`, e instanceof Error ? e.message : String(e));
   }
+}
+
+/** 크레딧 소진으로 멈출 때 들고 있던 상품을 큐로 되돌린다 — 꺼낼 때 늘린 시도 횟수도 되돌린다 */
+async function requeueForHalt(it: ClaimedItem, err: CreditExhaustedError) {
+  const { error } = await getAdminSupabase()
+    .from(ITEMS_TABLE)
+    .update({ status: "queued", attempts: Math.max(0, it.attempts - 1), locked_until: null, error_detail: `${MAINTENANCE_MESSAGE} — ${err.message}`.slice(0, 2000) })
+    .eq("id", it.id)
+    .eq("status", "running");
+  if (error) console.error(`[style-id-jobs] ${it.call_id}#${it.seq} 점검으로 큐에 되돌리지 못했습니다:`, error.message);
 }
 
 /**
@@ -193,6 +212,7 @@ async function finish(it: ClaimedItem, fields: { status: "done" | "failed" | "qu
 
 async function processItem(it: ClaimedItem) {
   const started = performance.now();
+  const startedAt = Date.now();
   const ms = () => Math.round(performance.now() - started);
   try {
     const image = await loadImage(it);
@@ -212,6 +232,9 @@ async function processItem(it: ClaimedItem) {
       observe_prompt_version: run.observePromptVersion,
       vision_model: run.visionModel,
     };
+    // 관찰 엔진은 호출 오류를 결과 객체로 바꾸므로, 그 사이 크레딧 소진이 있었는지 따로 본다
+    const credit = !run.result.ok ? creditExhaustedSince(startedAt) : null;
+    if (credit) throw credit;
     await saveEvidence(it, run.evidence);
     await Promise.all([saveProductStyle(it, run), savePrimeRegion(it, run, image)]);
     if (run.result.ok) {
@@ -224,6 +247,10 @@ async function processItem(it: ClaimedItem) {
       await finish(it, { status: "failed", result: meta, error: run.result.error, detail: run.result.detail, ms: ms() });
     }
   } catch (e) {
+    if (isCreditExhaustedError(e)) {
+      await requeueForHalt(it, e);
+      throw e; // 레인을 멈춘다 (drainStyleIdQueue)
+    }
     const detail = e instanceof Error ? e.message : String(e);
     const retry = (e instanceof RetryableError || (!(e instanceof ItemError) && isTransient(e))) && it.attempts < MAX_ATTEMPTS();
     if (retry) {
@@ -265,10 +292,11 @@ async function primeOf(it: ClaimedItem): Promise<{ prime_target: PrimeTarget | n
   const name = text(it.product.name);
   if (!name) return { prime_target: null, prime_group: "no_product" };
   const product = { name, category: text(it.product.whole_category_name) || text(it.product.category) || null };
-  let prime = await resolvePrimeTarget(product);
+  // JEV 크레딧 소진은 던진다 — 확정 못 함(not_found)으로 넘어가지 않고 큐를 멈춘다
+  let prime = await resolvePrimeTarget(product, { throwOnCreditExhausted: true });
   if (!prime.choice && prime.reason?.startsWith("JEV 호출 실패")) {
     await new Promise((r) => setTimeout(r, 1000));
-    prime = await resolvePrimeTarget(product);
+    prime = await resolvePrimeTarget(product, { throwOnCreditExhausted: true });
   }
   return { prime_target: prime, prime_group: prime.category ? "found" : "not_found" };
 }
@@ -288,7 +316,14 @@ async function primeBatch(): Promise<number> {
   primingInFlight++;
   try {
     const started = performance.now();
-    const primes = await mapLimit(items, PRIME_CONCURRENCY(), primeOf);
+    let primes: Awaited<ReturnType<typeof primeOf>>[];
+    try {
+      primes = await mapLimit(items, PRIME_CONCURRENCY(), primeOf);
+    } catch (e) {
+      // 크레딧 소진 — 대표 의복 단계에 그대로 두고 잠금만 푼다 (재개하면 다시 꺼낸다)
+      await getAdminSupabase().from(ITEMS_TABLE).update({ locked_until: null }).in("id", items.map((it) => it.id)).eq("status", "prime");
+      throw e;
+    }
     const { error: saveError } = await getAdminSupabase().rpc("finish_api_call_primes", {
       p_items: items.map((it, i) => ({ id: it.id, ...primes[i] })),
     });
@@ -314,6 +349,8 @@ export interface DrainResult {
   joined: boolean;
   /** 예산이 다 되어 멈췄다 (큐에 남은 것이 있을 수 있다) */
   outOfBudget: boolean;
+  /** 외부 API 크레딧 소진으로 서버 점검 중 — 큐를 돌리지 않았거나 도중에 멈췄다 */
+  halted: boolean;
   error: string | null;
 }
 
@@ -325,9 +362,17 @@ export function drainStyleIdQueue({ budgetMs }: { budgetMs: number }): Promise<D
   let primed = 0;
   let outOfBudget = false;
   let error: string | null = null;
+  let halted = false;
+  /** 재시험 중(점검 상태에서 시각이 지나 돌리는 중) — 상품 하나를 끝내면 해제한다 */
+  let probing = false;
+  const passed = async () => {
+    if (!probing) return;
+    probing = false;
+    await clearServiceHalt("재시험 성공");
+  };
 
   const lane = async () => {
-    while (!error) {
+    while (!error && !halted) {
       if (deadline - Date.now() < ITEM_BUDGET_MS) {
         outOfBudget = true;
         return;
@@ -336,6 +381,7 @@ export function drainStyleIdQueue({ budgetMs }: { budgetMs: number }): Promise<D
       const n = await primeBatch();
       if (n) {
         primed += n;
+        await passed();
         continue;
       }
       const it = await claim();
@@ -349,26 +395,41 @@ export function drainStyleIdQueue({ budgetMs }: { budgetMs: number }): Promise<D
       }
       await processItem(it);
       processed++;
+      await passed();
     }
   };
 
   active = (async () => {
     if (!anthropicApiKey()) {
       await deliverJobWebhooks({ budgetMs: Math.min(budgetMs, 60_000) });
-      return { primed: 0, processed: 0, joined: false, outOfBudget: false, error: "Anthropic API 키가 없어 큐를 돌리지 않았습니다." };
+      return { primed: 0, processed: 0, joined: false, outOfBudget: false, halted: false, error: "Anthropic API 키가 없어 큐를 돌리지 않았습니다." };
     }
+    const halt = await getServiceHalt({ fresh: true });
+    if (!mayRunQueue(halt)) {
+      console.warn(`[style-id-jobs] ${MAINTENANCE_MESSAGE} — ${halt!.provider} 크레딧 소진으로 큐를 돌리지 않습니다 (재시험 ${halt!.retry_at}).`);
+      return { primed: 0, processed: 0, joined: false, outOfBudget: false, halted: true, error: null };
+    }
+    probing = !!halt;
+    if (probing) console.info(`[style-id-jobs] 서버 점검 재시험 — ${halt!.provider} 크레딧이 돌아왔는지 레인 하나로 시험합니다.`);
     await Promise.all(
-      Array.from({ length: CONCURRENCY() }, () =>
-        lane().catch((e) => {
+      Array.from({ length: probing ? 1 : CONCURRENCY() }, () =>
+        lane().catch(async (e) => {
+          if (isCreditExhaustedError(e)) {
+            if (!halted) {
+              halted = true;
+              await haltService(e);
+            }
+            return;
+          }
           error = e instanceof Error ? e.message : String(e);
         })
       )
     );
     if (primed || processed || error) {
-      console.info(`[style-id-jobs] drain: 대표 의복 ${primed}개 · 관찰 ${processed}개${error ? ` · 오류 ${error}` : ""}${outOfBudget ? " · 예산 소진" : ""}`);
+      console.info(`[style-id-jobs] drain: 대표 의복 ${primed}개 · 관찰 ${processed}개${error ? ` · 오류 ${error}` : ""}${outOfBudget ? " · 예산 소진" : ""}${halted ? ` · ${MAINTENANCE_MESSAGE}(멈춤)` : ""}`);
     }
     await deliverJobWebhooks({ budgetMs: Math.min(60_000, Math.max(0, deadline - Date.now()) + 15_000) });
-    return { primed, processed, joined: false, outOfBudget, error };
+    return { primed, processed, joined: false, outOfBudget, halted, error };
   })().finally(() => {
     active = null;
   });

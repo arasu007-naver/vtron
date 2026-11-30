@@ -4,6 +4,7 @@ import { unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
+import { creditErrorFrom, detectCreditExhaustion, noteCreditExhausted } from "@/lib/style-id-api/credits-core";
 
 // 관찰: 현재 production Vision Producer V1_3 (37개 파라미터 + DM 디테일 관찰층).
 //   SR · DM 엔진이 V1_3 에 묶여 있고, EI 는 V1_1 과 같은 37개 파라미터를 V1_3 에서 그대로 읽는다.
@@ -146,6 +147,7 @@ async function observe(
   // 1) Claude Vision 호출 함수 — shared(캐시 블록) 뒤에 호출마다 다른 글(blocks)을 붙인다
   const claudeVisionFnFor = (shared: string, blocks: string[], label: string) => async (_enginePrompt: string, img: unknown) => {
     const client = new Anthropic(anthropicClientOptions());
+    // 크레딧 소진은 관찰 엔진이 오류를 결과 객체로 바꿔 삼키므로 여기서 남겨 둔다 (대량 작업 워커가 보고 멈춘다)
     const message = await client.messages
       .stream({
         model: activeModel,
@@ -161,7 +163,12 @@ async function observe(
           },
         ],
       })
-      .finalMessage();
+      .finalMessage()
+      .catch((e: unknown) => {
+        const credit = creditErrorFrom("anthropic", e);
+        if (credit) noteCreditExhausted(credit);
+        throw credit ?? e;
+      });
     const { input_tokens, cache_creation_input_tokens, cache_read_input_tokens, output_tokens } = message.usage;
     console.info(
       `[style-ex] Claude ${label} usage — 입력 ${input_tokens} · 캐시 쓰기 ${cache_creation_input_tokens ?? 0} · ` +
@@ -228,6 +235,16 @@ async function observe(
       });
 
       if (res.ok) break;
+
+      // 크레딧(지출 한도) 소진은 다시 시도해도 같다 — 바로 멈춘다
+      if (res.status === 429 || res.status === 402 || res.status === 403) {
+        const errBody = await res.clone().text().catch(() => "");
+        const credit = detectCreditExhaustion("gemini", res.status, errBody);
+        if (credit) {
+          noteCreditExhausted(credit);
+          throw credit;
+        }
+      }
 
       // 503 (High Demand) 또는 429 시 지수 백오프로 재시도
       if ((res.status === 503 || res.status === 429) && attempt < maxAttempts) {

@@ -1,4 +1,5 @@
 /** 대표 의복 영역 — 서버 의존이 없는 순수 함수 (테스트용으로 prime-region.ts 에서 분리) */
+import { detectCreditExhaustion, isCreditExhaustedError, noteCreditExhausted } from "./credits-core.ts";
 
 /** Gemini 응답 텍스트에서 박스 [xmin, ymin, xmax, ymax] 를 읽는다. 박스가 없으면 null, JSON 이 없으면 예외 */
 export function parseGeminiBox(text: string): number[] | null {
@@ -77,6 +78,14 @@ export async function requestGeminiBox({
   let res: Response | null = null;
   for (let attempt = 1; attempt <= 2; attempt++) {
     res = await fetchImpl(url, { method: "POST", headers: { "Content-Type": "application/json" }, body, signal: AbortSignal.timeout(timeoutMs) });
+    // 크레딧(지출 한도) 소진 — 다시 시도하지도, Claude 로 넘어가지도 않는다
+    if (!res.ok && res.status !== 503) {
+      const credit = detectCreditExhaustion("gemini", res.status, await res.clone().text().catch(() => ""));
+      if (credit) {
+        noteCreditExhausted(credit);
+        throw credit;
+      }
+    }
     if (res.ok || (res.status !== 503 && res.status !== 429) || attempt === 2) break;
     await new Promise((r) => setTimeout(r, retryDelayMs));
   }
@@ -108,7 +117,8 @@ export async function findPrimeBox({
     if (found.box && !validBox(found.box)) throw new Error("Gemini 박스 형식이 잘못됨");
     return found;
   } catch (e) {
-    if (!hasAnthropic) throw e;
+    // 크레딧 소진은 폴백하지 않고 멈춘다 (lib/style-id-api/service-halt.ts)
+    if (!hasAnthropic || isCreditExhaustedError(e)) throw e;
     warn(`Gemini 실패 → Claude 로 다시 찾음: ${e instanceof Error ? e.message : String(e)}`);
     return byClaude();
   }

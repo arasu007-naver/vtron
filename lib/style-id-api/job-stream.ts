@@ -1,6 +1,8 @@
 import { getJob, jobView, ITEMS_TABLE, type ItemRow } from "@/lib/style-id-api/jobs";
 import { jobSummary } from "@/lib/style-id-api/webhook-core";
 import { getAdminSupabase } from "@/lib/supabase/server";
+import { MAINTENANCE_MESSAGE } from "@/lib/style-id-api/credits-core";
+import { getServiceHalt } from "@/lib/style-id-api/service-halt";
 
 const BUDGET_MS = 760_000;
 const PING_MS = 15_000;
@@ -24,7 +26,11 @@ export interface JobStreamOptions<Row extends ItemRow = ItemRow> {
 
 /**
  * 대량 Style ID 작업 진행 스트림 (SSE) — /api/v1/job-stream/:id 와 관리자용 …/jobs/:jobId/stream 이 같이 쓴다.
- * 이벤트: job · item(id: finished_at) · done · timeout({ reconnect: true }) · `: ping` 주석
+ * 이벤트: job · item(id: finished_at) · maintenance · done · timeout({ reconnect: true }) · `: ping` 주석
+ *
+ * maintenance — 외부 API 크레딧 소진으로 큐가 멈췄을 때(service_halt, 0033) 끝나지 않은 작업에 보낸다. 상태가 바뀔 때만:
+ *   { active: true, message: "서버 점검 중", since }   멈춤 — 스트림은 닫지 않는다(점검이 끝나면 이어서 item 이 온다)
+ *   { active: false }                                   해제
  */
 export function createJobStream<Row extends ItemRow = ItemRow>({
   jobId: id,
@@ -71,6 +77,14 @@ export function createJobStream<Row extends ItemRow = ItemRow>({
       const sent = new Set<number>();
       let cursor: string | null = lastEventId && !Number.isNaN(Date.parse(lastEventId)) ? lastEventId : null;
       let lastJobKey = "";
+      let maintenance = false;
+      // 점검 상태가 바뀌었으면 알린다 — 처음 연결 때는 점검 중일 때만
+      const sendMaintenance = async () => {
+        const halt = await getServiceHalt().catch(() => null);
+        if (!!halt === maintenance) return;
+        maintenance = !!halt;
+        event("maintenance", halt ? { active: true, message: MAINTENANCE_MESSAGE, since: halt.halted_at } : { active: false });
+      };
 
       // 새로 끝난 상품 — finished_at, seq 순
       const sendItems = async () => {
@@ -111,6 +125,7 @@ export function createJobStream<Row extends ItemRow = ItemRow>({
         let job = start;
         sendJob(job);
         await sendItems();
+        if (!job.finished_at) await sendMaintenance();
         while (!closed) {
           if (job.finished_at) {
             await finishWith(job);
@@ -128,6 +143,7 @@ export function createJobStream<Row extends ItemRow = ItemRow>({
           // 끝난 작업은 상품을 다 보낸 뒤 done
           await sendItems();
           sendJob(job);
+          if (!job.finished_at) await sendMaintenance();
           if (!closed && Date.now() - lastSent >= PING_MS) write(": ping\n\n");
         }
       } catch (e) {

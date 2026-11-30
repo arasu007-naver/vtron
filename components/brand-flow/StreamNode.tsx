@@ -54,6 +54,8 @@ export function StreamNode({
   const [job, setJob] = useState<JobEvent | null>(null);
   const [finished, setFinished] = useState(false);
   const [lost, setLost] = useState(false);
+  /** 서버 점검 중 (event: maintenance — 외부 API 크레딧 소진으로 처리가 멈춤) */
+  const [maintenance, setMaintenance] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const followRef = useRef(true);
   const indexRef = useRef(0);
@@ -107,6 +109,9 @@ export function StreamNode({
         setJob((prev) => (prev ? { ...prev, status: d.status } : prev));
         setFinished(true);
         cbs.current.onDone?.();
+      } else if (name === "maintenance") {
+        const m = data as { active?: boolean; message?: string };
+        setMaintenance(m.active ? m.message || "서버 점검 중" : null);
       } else if (name === "timeout") {
         return "reconnect";
       }
@@ -188,6 +193,11 @@ export function StreamNode({
                   <RefreshCw className="w-[25px] h-[25px]" />
                   다시 연결
                 </button>
+              </div>
+            )}
+            {maintenance && !finished && (
+              <div data-stream-maintenance className="px-[18px] py-[11px] rounded-[14px] bg-[#FFF6E6] border border-[#FFE6B3] text-[21.5px] font-semibold text-[#000]">
+                {maintenance} — 잠시 후 이어서 처리됩니다
               </div>
             )}
             {finished && !lost && <div className="text-[20.5px] text-[#0E8A42]">스트림 완료</div>}

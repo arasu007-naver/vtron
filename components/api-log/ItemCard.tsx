@@ -69,7 +69,18 @@ export const ITEM_STATUS: Record<JobItem["status"], string> = {
  * 상품 사진 + 대표 의복 영역 box. 사진은 정사각 칸 안에 object-contain 으로 놓이므로,
  * box 를 사진에 맞추려고 사진의 비율대로 감싼 칸(relative) 위에 % 로 겹친다.
  */
-export function ProductImage({ src, alt, region }: { src: string | null; alt: string; region?: PrimeRegion | null }) {
+export function ProductImage({
+  src,
+  alt,
+  region,
+  label: fallbackLabel = null,
+}: {
+  src: string | null;
+  alt: string;
+  region?: PrimeRegion | null;
+  /** region 에 category 가 없을 때(Claude 로 찾은 행 등) 프레임 위에 쓸 대표 의복 이름 */
+  label?: string | null;
+}) {
   const [broken, setBroken] = useState(false);
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
   // src 가 바뀌면 크기 · 오류를 다시 본다 (렌더 중 초기화)
@@ -86,7 +97,7 @@ export function ProductImage({ src, alt, region }: { src: string | null; alt: st
   };
   const size = natural ?? photoSize(null, region);
   const box = frameStyle(region, size);
-  const label = region?.category ?? null;
+  const label = region?.category || fallbackLabel || null;
 
   if (!src || broken) {
     return (
@@ -183,7 +194,7 @@ export function ItemCard({ it, details = false }: { it: JobItem; details?: boole
   return (
     <li className="bg-white rounded-2xl border border-[#E5E7EB] shadow-xs grid grid-cols-2 overflow-hidden">
       <div className="bg-[#F4F5F7] flex flex-col">
-        <ProductImage src={it.image_src} alt={it.product.name ?? `상품 ${it.seq + 1}`} region={it.prime_region} />
+        <ProductImage src={it.image_src} alt={it.product.name ?? `상품 ${it.seq + 1}`} region={it.prime_region} label={it.prime_target?.category} />
         <div className={`px-3 py-2 bg-white border-t border-[#F0F1F3] text-[12px] ${details ? "flex-1" : ""}`}>
           <div className="font-semibold text-[#101317] truncate" title={it.product.name}>
             <span className="text-[#8E96A2] font-normal mr-1">#{it.seq + 1}</span>

@@ -1,5 +1,6 @@
 import "server-only";
 import type { ProductContext } from "./product-context";
+import { detectCreditExhaustion, isCreditExhaustedError, noteCreditExhausted } from "@/lib/style-id-api/credits-core";
 import {
   PRIME_TARGET_CATEGORIES,
   PRIME_TARGET_CRITERIA,
@@ -56,8 +57,14 @@ interface JevResponse {
   answers?: Record<string, { type?: string; choice?: string; probabilities?: Record<string, number>; confidence?: number }>;
 }
 
-/** 상품 정보 → 대표 의복. 키가 없거나 JEV 가 실패해도 던지지 않는다 (category null + reason) */
-export async function resolvePrimeTarget({ name, category }: ProductContext): Promise<PrimeTarget> {
+/**
+ * 상품 정보 → 대표 의복. 키가 없거나 JEV 가 실패해도 던지지 않는다 (category null + reason).
+ * 단 throwOnCreditExhausted 면 JEV 크레딧 소진(CreditExhaustedError)만은 던진다 — 대량 작업 워커가 멈추도록.
+ */
+export async function resolvePrimeTarget(
+  { name, category }: ProductContext,
+  { throwOnCreditExhausted = false }: { throwOnCreditExhausted?: boolean } = {}
+): Promise<PrimeTarget> {
   const started = performance.now();
   const none = (reason: string, part: Partial<PrimeTarget> = {}): PrimeTarget => ({
     category: null,
@@ -87,10 +94,16 @@ export async function resolvePrimeTarget({ name, category }: ProductContext): Pr
     });
     if (!res.ok) {
       const body = await res.text().catch(() => "");
+      const credit = detectCreditExhaustion("jev", res.status, body);
+      if (credit) {
+        noteCreditExhausted(credit);
+        if (throwOnCreditExhausted) throw credit;
+      }
       return none(`JEV 호출 실패 (HTTP ${res.status}): ${body.slice(0, 300)}`);
     }
     data = (await res.json()) as JevResponse;
   } catch (e) {
+    if (isCreditExhaustedError(e)) throw e;
     return none(`JEV 호출 실패: ${e instanceof Error ? e.message : String(e)}`);
   }
 
