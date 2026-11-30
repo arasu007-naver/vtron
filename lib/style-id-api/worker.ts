@@ -125,22 +125,23 @@ async function saveEvidence(it: ClaimedItem, evidence: ApiStyleIdRun["evidence"]
 async function savePrimeRegion(it: ClaimedItem, run: ApiStyleIdRun, image: Buffer) {
   if (!primeRegionEnabled()) return;
   const garment = primeGarmentOf(run.evidence.observation, run.evidence.styleId?.target_id);
-  if (!garment) return;
+  const productName = text(it.product.name) || null;
+  const category = garment?.category ?? it.prime_target?.category ?? null;
+  if (!garment && !category && !productName) return;
+  const tag = `[style-id-jobs] ${it.call_id}#${it.seq} 대표 의복 영역`;
   try {
-    const region = await locatePrimeRegion({
-      image,
-      category: garment.category ?? it.prime_target?.category ?? null,
-      descriptor: garment.descriptor,
-      productName: text(it.product.name) || null,
-    });
-    const { error } = await getAdminSupabase()
+    const region = await locatePrimeRegion({ image, category, descriptor: garment?.descriptor ?? null, productName });
+    if (!region) console.warn(`${tag} 저장 안 함: 모델이 박스를 찾지 못함`);
+    const { data, error } = await getAdminSupabase()
       .from(ITEMS_TABLE)
       .update({ prime_region: region })
       .eq("id", it.id)
-      .eq("status", "running");
+      .eq("status", "running")
+      .select("id");
     if (error) throw new Error(`${error.message} (0031 을 실행했는지 확인)`);
+    if (!data?.length) console.warn(`${tag} 저장 안 함: 행이 이미 running 이 아님`);
   } catch (e) {
-    console.warn(`[style-id-jobs] ${it.call_id}#${it.seq} 대표 의복 영역 실패:`, e instanceof Error ? e.message : String(e));
+    console.warn(`${tag} 실패:`, e instanceof Error ? e.message : String(e));
   }
 }
 

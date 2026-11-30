@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { boxStyle } from "./prime-box";
 import { Eye, ImageOff } from "lucide-react";
 import { FeatureTreeView } from "@/components/style-ex/FeatureTreeView";
 import { ObservationModal } from "@/components/style-ex/ObservationModal";
@@ -23,6 +24,7 @@ export interface Axis {
  */
 export interface PrimeRegion {
   box?: { xmin: number; ymin: number; xmax: number; ymax: number } | null;
+  box_2d?: number[] | null;
   box_px?: { x: number; y: number; width: number; height: number } | null;
   image?: { width: number; height: number } | null;
   category?: string | null;
@@ -63,18 +65,6 @@ export const ITEM_STATUS: Record<JobItem["status"], string> = {
   failed: "실패",
 };
 
-const clamp = (n: number) => Math.min(Math.max(n, 0), 1000);
-
-/** 0–1000 box → 사진 위 % 위치. 비었거나 뒤집힌 box 는 그리지 않는다 */
-function boxStyle(region: PrimeRegion | null | undefined) {
-  const b = region?.box;
-  if (!b || ![b.xmin, b.ymin, b.xmax, b.ymax].every(Number.isFinite)) return null;
-  const [x0, x1] = [clamp(Math.min(b.xmin, b.xmax)), clamp(Math.max(b.xmin, b.xmax))];
-  const [y0, y1] = [clamp(Math.min(b.ymin, b.ymax)), clamp(Math.max(b.ymin, b.ymax))];
-  if (x1 - x0 < 1 || y1 - y0 < 1) return null;
-  return { left: `${x0 / 10}%`, top: `${y0 / 10}%`, width: `${(x1 - x0) / 10}%`, height: `${(y1 - y0) / 10}%` };
-}
-
 /**
  * 상품 사진 + 대표 의복 영역 box. 사진은 정사각 칸 안에 object-contain 으로 놓이므로,
  * box 를 사진에 맞추려고 사진의 비율대로 감싼 칸(relative) 위에 % 로 겹친다.
@@ -82,6 +72,17 @@ function boxStyle(region: PrimeRegion | null | undefined) {
 export function ProductImage({ src, alt, region }: { src: string | null; alt: string; region?: PrimeRegion | null }) {
   const [broken, setBroken] = useState(false);
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
+  // src 가 바뀌면 크기 · 오류를 다시 본다 (렌더 중 초기화)
+  const [prevSrc, setPrevSrc] = useState(src);
+  if (prevSrc !== src) {
+    setPrevSrc(src);
+    setBroken(false);
+    setNatural(null);
+  }
+  // 캐시로 onLoad 를 놓쳐도, mount 시 이미 로드돼 있으면 크기를 바로 채운다
+  const imgRef = (img: HTMLImageElement | null) => {
+    if (img && img.complete && img.naturalWidth > 0) setNatural((n) => n ?? { w: img.naturalWidth, h: img.naturalHeight });
+  };
   const size = natural ?? (region?.image?.width && region.image.height ? { w: region.image.width, h: region.image.height } : null);
   const box = boxStyle(region);
   const label = region?.category ?? null;
@@ -103,6 +104,7 @@ export function ProductImage({ src, alt, region }: { src: string | null; alt: st
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
+          ref={imgRef}
           src={src}
           alt={alt}
           className="w-full h-full object-contain"
