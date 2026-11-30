@@ -88,13 +88,13 @@ export default function BrandFlowPage() {
       </header>
 
       <div className="flex-1 min-h-0 overflow-auto">
-        <div ref={canvasRef} className="relative min-w-[2304px] min-h-[1476px] w-full h-full">
+        <div ref={canvasRef} className="relative min-w-[4147px] min-h-[2657px] w-full h-full">
           <FlowEdges canvasRef={canvasRef} nodes={nodes} active={{ "upload-stream": uploading || connected, "stream-items": flash }} />
           <div
             ref={uploadRef}
             data-flow-node="upload"
             className={NODE_CLASS}
-            style={{ left: 46, top: 43, width: 622 }}
+            style={{ left: 83, top: 77, width: 1120 }}
           >
             <UploadNode
               bizId={bizId}
@@ -109,15 +109,15 @@ export default function BrandFlowPage() {
             ref={streamRef}
             data-flow-node="stream"
             className={NODE_CLASS}
-            style={{ left: 760, top: 306, width: 668 }}
+            style={{ left: 1368, top: 551, width: 1202 }}
           >
             <StreamNode key={`${bizId}:${job?.id}`} bizId={bizId} jobId={job?.id ?? null} onItem={onItem} onDone={onDone} onConnectedChange={setConnected} />
           </div>
-          <div className="absolute flex flex-col" style={{ left: 1521, top: 576, width: 737 }}>
-            <div ref={itemsRef} data-flow-node="items" className={NODE_BOX_CLASS} style={{ maxHeight: 864 }}>
+          <div className="absolute flex flex-col" style={{ left: 2738, top: 1037, width: 1327 }}>
+            <div ref={itemsRef} data-flow-node="items" className={NODE_BOX_CLASS} style={{ maxHeight: 1555 }}>
               <ItemsNode key={`${bizId}:${job?.id}`} bizId={bizId} jobId={job?.id ?? null} itemTick={itemTick} doneTick={doneTick} />
             </div>
-            <div data-flow-items-footer className="mt-[18px] flex items-center justify-start bg-transparent">
+            <div data-flow-items-footer className="mt-[32px] flex items-center justify-start bg-transparent">
               <Link
                 href="/admin/api-log"
                 data-flow-api-log-link
@@ -125,7 +125,7 @@ export default function BrandFlowPage() {
                 title="API 로그로 이동"
                 className="text-[#9747FF] hover:text-[#7A2CEE]"
               >
-                <CircleArrowRight className="w-[40px] h-[40px]" />
+                <CircleArrowRight className="w-[72px] h-[72px]" />
               </Link>
             </div>
           </div>
