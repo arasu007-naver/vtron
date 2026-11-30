@@ -87,13 +87,13 @@ export default function BrandFlowPage() {
       </header>
 
       <div className="flex-1 min-h-0 overflow-auto">
-        <div ref={canvasRef} className="relative min-w-[2304px] min-h-[1476px] w-full h-full">
+        <div ref={canvasRef} className="relative min-w-[4147px] min-h-[2657px] w-full h-full">
           <FlowEdges canvasRef={canvasRef} nodes={nodes} active={{ "upload-stream": uploading || connected, "stream-items": flash }} />
           <div
             ref={uploadRef}
             data-flow-node="upload"
             className={NODE_CLASS}
-            style={{ left: 46, top: 43, width: 622 }}
+            style={{ left: 83, top: 77, width: 1120 }}
           >
             <UploadNode
               bizId={bizId}
@@ -108,7 +108,7 @@ export default function BrandFlowPage() {
             ref={streamRef}
             data-flow-node="stream"
             className={NODE_CLASS}
-            style={{ left: 760, top: 306, width: 668 }}
+            style={{ left: 1368, top: 551, width: 1202 }}
           >
             <StreamNode key={`${bizId}:${job?.id}`} bizId={bizId} jobId={job?.id ?? null} onItem={onItem} onDone={onDone} onConnectedChange={setConnected} />
           </div>
@@ -116,7 +116,7 @@ export default function BrandFlowPage() {
             ref={itemsRef}
             data-flow-node="items"
             className={NODE_CLASS}
-            style={{ left: 1521, top: 576, width: 737, maxHeight: 864 }}
+            style={{ left: 2738, top: 1037, width: 1327, maxHeight: 1555 }}
           >
             <ItemsNode key={`${bizId}:${job?.id}`} bizId={bizId} jobId={job?.id ?? null} itemTick={itemTick} doneTick={doneTick} />
           </div>

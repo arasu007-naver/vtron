@@ -68,13 +68,13 @@ export function FlowEdges({
           d={d[k]}
           fill="none"
           stroke={active[k] ? "#9747FF" : "#B8BEC8"}
-          strokeWidth={active[k] ? 2.5 : 2}
-          strokeDasharray={active[k] ? "8 6" : undefined}
+          strokeWidth={active[k] ? 7.5 : 6}
+          strokeDasharray={active[k] ? "24 18" : undefined}
           markerEnd="url(#flow-arrow)"
           className={active[k] ? "brand-flow-dash" : undefined}
         />
       ))}
-      <style>{`@keyframes brand-flow-dash{to{stroke-dashoffset:-28}}.brand-flow-dash{animation:brand-flow-dash .6s linear infinite}`}</style>
+      <style>{`@keyframes brand-flow-dash{to{stroke-dashoffset:-84}}.brand-flow-dash{animation:brand-flow-dash .6s linear infinite}`}</style>
     </svg>
   );
 }
