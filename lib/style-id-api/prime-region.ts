@@ -129,11 +129,14 @@ export async function locatePrimeRegion({
   category,
   descriptor,
   productName,
+  onNoBox,
 }: {
   image: Buffer;
   category: string | null;
   descriptor: string | null;
   productName: string | null;
+  /** 박스 없이 끝났을 때 이유(모델 · 응답 글) — 로그 · 화면에 남긴다 */
+  onNoBox?: (why: string) => void;
 }): Promise<PrimeRegion | null> {
   const gemini = geminiApiKey();
   if (!gemini && !anthropicApiKey()) throw new Error(MISSING_KEY_MESSAGE);
@@ -149,10 +152,14 @@ export async function locatePrimeRegion({
     warn: (m) => console.warn(`[style-id-jobs] 대표 의복 영역 ${m}`),
   });
   const { box: raw, model } = found;
+  const noBox = (why: string) => {
+    onNoBox?.(`${model}: ${why}`);
+    return null;
+  };
 
-  if (!validBox(raw)) return null;
+  if (!validBox(raw)) return noBox(`박스 없음 — 응답 ${found.raw ?? "(없음)"}`);
   const [xmin, ymin, xmax, ymax] = raw.map(clamp);
-  if (xmax <= xmin || ymax <= ymin) return null;
+  if (xmax <= xmin || ymax <= ymin) return noBox(`빈 박스 [${raw.join(", ")}]`);
 
   const W = info.width;
   const H = info.height;

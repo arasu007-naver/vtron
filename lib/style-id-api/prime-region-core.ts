@@ -1,6 +1,8 @@
 /** 대표 의복 영역 — 서버 의존이 없는 순수 함수 (테스트용으로 prime-region.ts 에서 분리) */
 import { detectCreditExhaustion, isCreditExhaustedError, noteCreditExhausted } from "./credits-core.ts";
 
+const BOX_KEYS = ["box_2d", "box", "bbox", "bounding_box", "box2d"];
+
 /** Gemini 응답 텍스트에서 박스 [xmin, ymin, xmax, ymax] 를 읽는다. 박스가 없으면 null, JSON 이 없으면 예외 */
 export function parseGeminiBox(text: string): number[] | null {
   const start = text.indexOf("{");
@@ -24,13 +26,20 @@ export function parseGeminiBox(text: string): number[] | null {
     }
   }
   if (end < 0) throw new Error(`대표 의복 영역 응답을 읽지 못했습니다: ${text.slice(0, 200)}`);
-  let obj: { box_2d?: unknown };
+  let obj: Record<string, unknown>;
   try {
     obj = JSON.parse(text.slice(start, end + 1));
   } catch {
     throw new Error(`대표 의복 영역 응답을 읽지 못했습니다: ${text.slice(0, 200)}`);
   }
-  const raw = obj.box_2d;
+  // 모델이 키 이름을 바꿔 답할 때가 있다 (예: {"box": [...]}) — 값은 요청한 [ymin, xmin, ymax, xmax] 순서 그대로다
+  const key = BOX_KEYS.find((k) => obj[k] !== undefined);
+  let raw = key ? obj[key] : undefined;
+  // {ymin, xmin, ymax, xmax} 객체로 답한 경우
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    const o = raw as Record<string, unknown>;
+    raw = ["ymin", "xmin", "ymax", "xmax"].every((k) => typeof o[k] === "number") ? [o.ymin, o.xmin, o.ymax, o.xmax] : null;
+  }
   if (!Array.isArray(raw)) return null;
   // 모양이 틀린 값은 그대로 돌려줘 호출부가 형식 오류로 다루게 한다
   if (raw.length !== 4) return raw as number[];
@@ -92,10 +101,12 @@ export async function requestGeminiBox({
   if (!res || !res.ok) throw new Error(`Gemini 대표 의복 영역 호출 실패 (${model}, HTTP ${res?.status}): ${(await res?.text().catch(() => ""))?.slice(0, 300)}`);
   const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[] };
   const text = (data.candidates?.[0]?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? "").join("");
-  return { box: parseGeminiBox(text), model };
+  // raw — 박스가 없을 때 원인을 남기려고 응답 글(생각 제외)과 종료 사유를 함께 돌려준다
+  const finish = (data as { candidates?: { finishReason?: string }[] }).candidates?.[0]?.finishReason;
+  return { box: parseGeminiBox(text), model, raw: `${finish ? `[${finish}] ` : ""}${text}`.slice(0, 500) };
 }
 
-type Found = { box: number[] | null; model: string };
+type Found = { box: number[] | null; model: string; raw?: string };
 
 /** Gemini 우선, 예외 · 형식 오류면 Anthropic 키가 있을 때 Claude 로 한 번 더 */
 export async function findPrimeBox({

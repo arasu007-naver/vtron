@@ -7,6 +7,8 @@ import { TABLE, audit, isUuid, jsonError } from "@/lib/business-user/server";
 import { JobInputError, readJobInput } from "@/lib/style-id-api/job-input";
 import { createJob } from "@/lib/style-id-api/jobs";
 import { drainStyleIdQueue } from "@/lib/style-id-api/worker";
+import { MAINTENANCE_MESSAGE, PROVIDER_LABEL } from "@/lib/style-id-api/credits-core";
+import { getServiceHalt } from "@/lib/style-id-api/service-halt";
 
 // POST 는 응답 뒤(after)에 큐를 돌기 시작한다 — /api/v1/style-id/jobs 와 같다.
 export const runtime = "nodejs";
@@ -18,6 +20,7 @@ const AFTER_BUDGET_MS = 740_000;
 /**
  * GET /api/admin/business-users/:id/jobs?page=&pageSize=
  * 그 업체의 대량 Style ID 작업(api_call_log 중 job_status 가 있는 행) — 최근 순. /admin/api-log 의 호출 목록.
+ * maintenance — 외부 API 크레딧 소진으로 큐가 멈춰 있으면(service_halt, 0033) { message, provider, since, retry_at }, 아니면 null
  */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const auth = await authenticate(req);
@@ -41,7 +44,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     .range(from, from + pageSize - 1);
 
   if (error) return jsonError(error.message, 500, { items: [], total: 0 });
-  return NextResponse.json({ items: data ?? [], total: count ?? 0, page, pageSize });
+  const halt = await getServiceHalt().catch(() => null);
+  const maintenance = halt
+    ? { message: MAINTENANCE_MESSAGE, provider: PROVIDER_LABEL[halt.provider], since: halt.halted_at, retry_at: halt.retry_at }
+    : null;
+  return NextResponse.json({ items: data ?? [], total: count ?? 0, page, pageSize, maintenance });
 }
 
 /**

@@ -81,10 +81,12 @@ export async function fillMissingPrimeRegions(callId: string): Promise<FillResul
         out.noImage++;
         return;
       }
-      const region = await locatePrimeRegion({ image, ...input });
+      let why = "";
+      const region = await locatePrimeRegion({ image, ...input, onNoBox: (w) => (why = w) });
       if (!region) {
         out.notFound++;
-        console.warn(`${tag} 저장 안 함: 모델이 박스를 찾지 못함`);
+        if (out.errors.length < 5) out.errors.push(`#${r.seq + 1} 못 찾음 — ${why.slice(0, 200)}`);
+        console.warn(`${tag} 저장 안 함: 모델이 박스를 찾지 못함 — ${why}`);
         return;
       }
       const { error: upErr } = await supabase.from(ITEMS_TABLE).update({ prime_region: region }).eq("id", r.id).is("prime_region", null);

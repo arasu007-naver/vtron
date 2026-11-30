@@ -96,6 +96,8 @@ export default function ApiLogPage() {
   const [jobsLoading, setJobsLoading] = useState(true);
   const [jobsReload, setJobsReload] = useState(0);
   const [jobId, setJobId] = useState<string | null>(null);
+  /** 서버 점검 중 — 외부 API 크레딧 소진으로 큐가 멈춤 (호출 목록 응답의 maintenance) */
+  const [maintenance, setMaintenance] = useState<Maintenance | null>(null);
 
   const applyJobs = (list: Job[]) => {
     setJobs(list);
@@ -107,8 +109,11 @@ export default function ApiLogPage() {
     let cancelled = false;
     (async () => {
       try {
-        const list = await fetchJobList(bizId);
-        if (!cancelled) applyJobs(list);
+        const { items: list, maintenance: m } = await fetchJobList(bizId);
+        if (!cancelled) {
+          applyJobs(list);
+          setMaintenance(m);
+        }
       } catch (err) {
         if (cancelled) return;
         applyJobs([]);
@@ -395,7 +400,7 @@ export default function ApiLogPage() {
             {!job || !bizId ? (
               <p className="py-16 text-center text-[13px] text-[#717680]">호출을 고르면 상품별 Style ID 가 여기에 보입니다.</p>
             ) : (
-              <JobItems key={job.id} bizId={bizId} job={job} polling={polling} />
+              <JobItems key={job.id} bizId={bizId} job={job} polling={polling} maintenance={maintenance} />
             )}
           </section>
         </main>
@@ -404,11 +409,18 @@ export default function ApiLogPage() {
   );
 }
 
-async function fetchJobList(bizId: string): Promise<Job[]> {
+interface Maintenance {
+  message: string;
+  provider: string;
+  since: string;
+  retry_at: string;
+}
+
+async function fetchJobList(bizId: string): Promise<{ items: Job[]; maintenance: Maintenance | null }> {
   const res = await authFetch(`/api/admin/business-users/${bizId}/jobs?pageSize=${JOB_PAGE_SIZE}`);
   const data = await res.json();
   if (!res.ok || data.error) throw new Error(data.error || `HTTP ${res.status}`);
-  return data.items || [];
+  return { items: data.items || [], maintenance: data.maintenance ?? null };
 }
 
 /** 상품 목록 거르기 — ok = 실패하지 않은 상품(기본), failed = 실패한 상품 */
@@ -422,7 +434,7 @@ async function fetchJobItems(bizId: string, jobId: string, filter: ItemFilter, o
 }
 
 /** 선택한 호출의 상품 목록 — 호출이 바뀌면 key 로 새로 만든다. [완료] · [실패] 레이블로 거른다 */
-function JobItems({ bizId, job, polling }: { bizId: string; job: Job; polling: boolean }) {
+function JobItems({ bizId, job, polling, maintenance }: { bizId: string; job: Job; polling: boolean; maintenance: Maintenance | null }) {
   const [filter, setFilter] = useState<ItemFilter>("ok");
   // 대표 의복 영역 다시 찾기 — 완료됐는데 prime_region 이 빈 상품만 (끝나면 목록을 다시 읽는다)
   const [filling, setFilling] = useState(false);
@@ -443,7 +455,7 @@ function JobItems({ bizId, job, polling }: { bizId: string; job: Job; polling: b
       setFillNote({
         ok: !data.failed && !data.halted,
         text: (data.missing
-          ? `영역이 빈 상품 ${data.missing}개 중 ${data.filled}개를 채웠습니다${rest.length ? ` (${rest.join(" · ")})` : ""}.${data.errors?.length ? ` ${data.errors[0]}` : ""}`
+          ? `영역이 빈 상품 ${data.missing}개 중 ${data.filled}개를 채웠습니다${rest.length ? ` (${rest.join(" · ")})` : ""}.${data.errors?.length ? ` ${data.errors.join(" / ")}` : ""}`
           : "영역이 빈 완료 상품이 없습니다.") + (data.halted ? " 서버 점검 중 — API 크레딧이 소진되어 멈췄습니다." : ""),
       });
       if (data.filled) setReloadKey((k) => k + 1);
@@ -480,7 +492,14 @@ function JobItems({ bizId, job, polling }: { bizId: string; job: Job; polling: b
         {filterBtn("failed", "실패", job.item_failed)}
         <span>전체 {job.item_total}</span>
         {job.request_meta?.via === "admin" && <span className="px-1.5 rounded bg-[#F4F5F7] text-[11px]">관리자 입력</span>}
-        {polling && (
+        {polling && maintenance ? (
+          <span
+            className="px-2 py-0.5 rounded-full border border-[#FFE6B3] bg-[#FFF6E6] text-[#D97706] font-semibold"
+            title={`${maintenance.provider} 크레딧이 소진되어 ${formatDateTime(maintenance.since)} 부터 멈춰 있습니다. 크레딧을 채운 뒤 재개(↻)를 누르세요.`}
+          >
+            {maintenance.message} — {maintenance.provider} 크레딧 소진 · {formatDateTime(maintenance.retry_at)} 재시험
+          </span>
+        ) : polling && (
           <span className="flex items-center gap-1 text-[#7A2CEE]">
             <RefreshCw className="w-3 h-3 animate-spin" /> 진행 중 — {POLL_MS / 1000}초마다 갱신
           </span>
