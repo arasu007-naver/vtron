@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Workflow } from "lucide-react";
+import Link from "next/link";
+import { CircleArrowRight, Workflow } from "lucide-react";
 import { authFetch } from "@/lib/auth-client";
 import { FlowEdges } from "@/components/brand-flow/FlowEdges";
 import { ItemsNode } from "@/components/brand-flow/ItemsNode";
 import { StreamNode } from "@/components/brand-flow/StreamNode";
 import { UploadNode } from "@/components/brand-flow/UploadNode";
-import { NODE_CLASS, type FlowJob } from "@/components/brand-flow/types";
+import { NODE_BOX_CLASS, NODE_CLASS, type FlowJob } from "@/components/brand-flow/types";
 import type { BusinessUser } from "@/types/business-user";
 
 const ITEM_FLASH_MS = 1500;
@@ -16,7 +17,7 @@ const DEMO_BUSINESS_NAME = "쿨라 주식회사";
 
 /**
  * Task Flow(/brand-flow) — CSV 상품 등록 → 작업 진행 스트림(SSE) → 스타일 추출 상품 카드로 이어지는 브랜드 서비스 흐름을 한 화면에. 업체는 "쿨라 주식회사"로 고정(업체 칩 없음).
- * 세 블록(A 상품 등록 · B Stream Receiver · C 상품 목록)을 계단식으로 놓고 SVG edge 로 잇는다.
+ * 세 블록(A 파일 선택 · B Stream Receiver · C 상품 목록)을 계단식으로 놓고 SVG edge 로 잇는다.
  */
 export default function BrandFlowPage() {
   const [bizId, setBizId] = useState<string | null>(null);
@@ -112,13 +113,21 @@ export default function BrandFlowPage() {
           >
             <StreamNode key={`${bizId}:${job?.id}`} bizId={bizId} jobId={job?.id ?? null} onItem={onItem} onDone={onDone} onConnectedChange={setConnected} />
           </div>
-          <div
-            ref={itemsRef}
-            data-flow-node="items"
-            className={NODE_CLASS}
-            style={{ left: 1521, top: 576, width: 737, maxHeight: 864 }}
-          >
-            <ItemsNode key={`${bizId}:${job?.id}`} bizId={bizId} jobId={job?.id ?? null} itemTick={itemTick} doneTick={doneTick} />
+          <div className="absolute flex flex-col" style={{ left: 1521, top: 576, width: 737 }}>
+            <div ref={itemsRef} data-flow-node="items" className={NODE_BOX_CLASS} style={{ maxHeight: 864 }}>
+              <ItemsNode key={`${bizId}:${job?.id}`} bizId={bizId} jobId={job?.id ?? null} itemTick={itemTick} doneTick={doneTick} />
+            </div>
+            <div data-flow-items-footer className="mt-[18px] flex items-center justify-start bg-transparent">
+              <Link
+                href="/admin/api-log"
+                data-flow-api-log-link
+                aria-label="API 로그로 이동"
+                title="API 로그로 이동"
+                className="text-[#9747FF] hover:text-[#7A2CEE]"
+              >
+                <CircleArrowRight className="w-[40px] h-[40px]" />
+              </Link>
+            </div>
           </div>
         </div>
       </div>
