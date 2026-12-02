@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { CircleArrowRight, Workflow } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { CircleArrowRight, Loader2, Workflow } from "lucide-react";
 import { authFetch } from "@/lib/auth-client";
 import { FlowEdges } from "@/components/brand-flow/FlowEdges";
 import { StreamNode } from "@/components/brand-flow/StreamNode";
@@ -12,6 +13,8 @@ import type { BusinessUser } from "@/types/business-user";
 
 /** 시연 업체 — lib/trend-track/demo.ts 의 TREND_DEMO.businessName 과 같은 값(해당 파일은 server-only 라 import 불가). */
 const DEMO_BUSINESS_NAME = "쿨라 주식회사";
+/** 스트림 done 후 /admin/api-log 로 자동 이동하기까지의 시간. */
+const AUTO_REDIRECT_MS = 12_000;
 
 /**
  * Task Flow(/brand-flow) — CSV 상품 등록 → 작업 진행 스트림(SSE) → 브랜드 서비스 흐름을 한 화면에. 업체는 "쿨라 주식회사"로 고정(업체 칩 없음).
@@ -46,6 +49,31 @@ export default function BrandFlowPage() {
   const [job, setJob] = useState<FlowJob | null>(null);
   const [uploading, setUploading] = useState(false);
   const [connected, setConnected] = useState(false);
+  const [redirecting, setRedirecting] = useState(false);
+  const router = useRouter();
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const cancelRedirect = useCallback(() => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = null;
+    setRedirecting(false);
+  }, []);
+
+  const handleDone = useCallback(() => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    setRedirecting(true);
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      router.push("/admin/api-log");
+    }, AUTO_REDIRECT_MS);
+  }, [router]);
+
+  useEffect(
+    () => () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    },
+    [],
+  );
 
   const canvasRef = useRef<HTMLDivElement>(null);
   const uploadRef = useRef<HTMLDivElement>(null);
@@ -82,25 +110,41 @@ export default function BrandFlowPage() {
               bizId={bizId}
               disabled={noBiz}
               job={job}
-              onUploadStart={() => setJob(null)}
+              onUploadStart={() => {
+                cancelRedirect();
+                setJob(null);
+              }}
               onUploaded={setJob}
               onUploadingChange={setUploading}
             />
           </div>
           <div className="absolute flex flex-col" style={{ left: 621, top: 77, width: 902 }}>
             <div ref={streamRef} data-flow-node="stream" className={NODE_BOX_CLASS}>
-              <StreamNode key={`${bizId}:${job?.id}`} bizId={bizId} jobId={job?.id ?? null} onConnectedChange={setConnected} />
+              <StreamNode key={`${bizId}:${job?.id}`} bizId={bizId} jobId={job?.id ?? null} onConnectedChange={setConnected} onDone={handleDone} />
             </div>
             <div data-flow-stream-footer className="mt-[32px] flex items-center justify-end bg-transparent">
-              <Link
-                href="/admin/api-log"
-                data-flow-api-log-link
-                aria-label="API 로그로 이동"
-                title="API 로그로 이동"
-                className="text-[#9747FF] hover:text-[#7A2CEE]"
-              >
-                <CircleArrowRight className="w-[72px] h-[72px]" />
-              </Link>
+              {redirecting ? (
+                <button
+                  type="button"
+                  data-flow-api-log-loading
+                  aria-label="자동 이동 취소"
+                  title="클릭하면 자동 이동을 취소합니다"
+                  onClick={cancelRedirect}
+                  className="text-[#9747FF]"
+                >
+                  <Loader2 className="w-[72px] h-[72px] animate-spin text-[#9747FF]" />
+                </button>
+              ) : (
+                <Link
+                  href="/admin/api-log"
+                  data-flow-api-log-link
+                  aria-label="API 로그로 이동"
+                  title="API 로그로 이동"
+                  className="text-[#9747FF] hover:text-[#7A2CEE]"
+                >
+                  <CircleArrowRight className="w-[72px] h-[72px]" />
+                </Link>
+              )}
             </div>
           </div>
         </div>

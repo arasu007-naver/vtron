@@ -60,6 +60,7 @@ export function StreamNode({
   const followRef = useRef(true);
   const indexRef = useRef(0);
   const countRef = useRef(0);
+  const doneNotified = useRef(false);
   const cbs = useRef({ onItem, onDone, onConnectedChange });
   useEffect(() => {
     cbs.current = { onItem, onDone, onConnectedChange };
@@ -108,7 +109,10 @@ export function StreamNode({
         const d = data as { status: FlowJobStatus };
         setJob((prev) => (prev ? { ...prev, status: d.status } : prev));
         setFinished(true);
-        cbs.current.onDone?.();
+        if (!doneNotified.current) {
+          doneNotified.current = true;
+          cbs.current.onDone?.();
+        }
       } else if (name === "maintenance") {
         const m = data as { active?: boolean; message?: string };
         setMaintenance(m.active ? m.message || "서버 점검 중" : null);
