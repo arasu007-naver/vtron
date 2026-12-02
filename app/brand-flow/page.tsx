@@ -19,6 +19,7 @@ const AUTO_REDIRECT_MS = 12_000;
 /**
  * Task Flow(/brand-flow) — CSV 상품 등록 → 작업 진행 스트림(SSE) → 브랜드 서비스 흐름을 한 화면에. 업체는 "쿨라 주식회사"로 고정(업체 칩 없음).
  * 두 블록(A 파일 선택 · B Response Stream Receiver)을 상단을 맞춰 나란히 놓고 SVG edge 로 잇는다. B 아래 오른쪽 화살표로 /admin/api-log 이동.
+ * 스트림 done 이벤트를 받으면 화살표가 로딩 인디케이터로 바뀌어 12초 뒤 자동 이동하고, 인디케이터를 클릭하면 취소된다.
  */
 export default function BrandFlowPage() {
   const [bizId, setBizId] = useState<string | null>(null);
