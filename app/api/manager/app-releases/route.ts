@@ -12,6 +12,7 @@ import {
 } from "@/lib/stmx-core/api/app-release";
 
 import { jsonError } from "@/lib/manager/server/auth";
+import { authenticate, unauthorized } from "@/lib/supabase/route";
 import { APP_RELEASE_COLUMNS, toManagerAppRelease } from "@/lib/manager/server/app-release";
 import { requireAdmin } from "@/lib/manager/server/auth";
 import { getSupabaseAdmin } from "@/lib/manager/server/auth";
@@ -38,8 +39,8 @@ async function countTokens(platform: AppPlatform): Promise<number> {
 }
 
 export async function GET(req: Request) {
-  const auth = await requireAdmin(req);
-  if (auth instanceof NextResponse) return auth;
+  const auth = await authenticate(req);
+  if (!auth) return unauthorized();
 
   try {
     const { data, error } = await getSupabaseAdmin()
@@ -61,8 +62,8 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const auth = await requireAdmin(req);
-  if (auth instanceof NextResponse) return auth;
+  const auth = await authenticate(req);
+  if (!auth) return unauthorized();
 
   const body = (await req.json().catch(() => null)) as Partial<CreateAppReleaseRequest> | null;
   if (!APP_PLATFORMS.includes(body?.platform as AppPlatform)) return jsonError("platform is invalid", 400);

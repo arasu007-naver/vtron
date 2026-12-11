@@ -1,8 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useMemo } from "react";
-import { useRouter } from "next/navigation";
-import NavBar from "@/components/manager/ManagerNav";
+import ManagerNav from "@/components/manager/ManagerNav";
 import ImgClickCountModal from "@/components/manager/ImgClickCountModal";
 import {
   getActiveQuestionnaireData,
@@ -259,7 +258,6 @@ interface CalculatedResult {
 }
 
 export default function StyleCalculatorPage() {
-  const router = useRouter();
 
   const [items, setItems] = useState<QuestionnaireItem[]>([]);
   const [activeVersionConfig, setActiveVersionConfig] = useState<{
@@ -693,7 +691,7 @@ export default function StyleCalculatorPage() {
      * 묶여 있으면 아래 칸(계산 결과)이 잘려 보이지도, 스크롤되지도 않는다.
      */
     <div className="flex min-h-screen w-full flex-col bg-zinc-950 font-sans text-white lg:h-screen lg:overflow-hidden">
-      <NavBar />
+      <ManagerNav />
 
       {/* 2:1 Split Body — 좁은 화면에서는 위아래로 쌓인다. */}
       <div className="flex w-full flex-1 flex-col lg:flex-row lg:overflow-hidden">

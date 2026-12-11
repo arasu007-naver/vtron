@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 
 import { jsonError } from "@/lib/manager/server/auth";
-import { requireAdmin } from "@/lib/manager/server/auth";
+import { authenticate, unauthorized } from "@/lib/supabase/route";
+import { getAdminSupabase } from "@/lib/supabase/server";
 
 /**
  * Style ID 마스터(`style_codes`) 쓰기 — 관리자 전용.
@@ -66,13 +67,13 @@ async function parseBody(req: Request): Promise<ParsedBody | NextResponse> {
 }
 
 export async function POST(req: Request) {
-  const auth = await requireAdmin(req);
-  if (auth instanceof NextResponse) return auth;
+  const auth = await authenticate(req);
+  if (!auth) return unauthorized();
 
   const parsed = await parseBody(req);
   if (parsed instanceof NextResponse) return parsed;
 
-  const { data, error } = await auth.client
+  const { data, error } = await getAdminSupabase()
     .from("style_codes")
     .insert({
       style_code: parsed.styleCode,
@@ -98,13 +99,13 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
-  const auth = await requireAdmin(req);
-  if (auth instanceof NextResponse) return auth;
+  const auth = await authenticate(req);
+  if (!auth) return unauthorized();
 
   const parsed = await parseBody(req);
   if (parsed instanceof NextResponse) return parsed;
 
-  const { data, error } = await auth.client
+  const { data, error } = await getAdminSupabase()
     .from("style_codes")
     .update({
       ...parsed.texts,

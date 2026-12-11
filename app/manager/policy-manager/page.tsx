@@ -1,10 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/manager/browser-supabase";
-import type { Session } from "@/lib/manager/browser-supabase";
-import NavBar from "@/components/manager/ManagerNav";
+import ManagerNav from "@/components/manager/ManagerNav";
 import { fetchAllPolicies } from "@/lib/manager/policies";
 import { POLICY_TABLES, POLICY_TYPES, type PolicyType } from "@/lib/stmx-core/api/policy";
 import { DEFAULT_EXTRA_POLICIES } from "@/lib/stmx-core/api/policy-defaults";
@@ -97,11 +95,6 @@ const POLICY_LABELS: Record<PolicyType, string> = {
 };
 
 export default function PolicyManagerPage() {
-  const router = useRouter();
-  const [session, setSession] = useState<Session | null>(null);
-  const [checkingAuth, setCheckingAuth] = useState(true);
-  const [isAdmin, setIsAdmin] = useState(false);
-
   // States
   const [selectedType, setSelectedType] = useState<PolicyType>("terms");
   const [policyLocale, setPolicyLocale] = useState<Locale>("ko");
@@ -135,59 +128,6 @@ export default function PolicyManagerPage() {
     const dd = String(today.getDate()).padStart(2, "0");
     return `${yyyy}-${mm}-${dd}`;
   };
-
-  // Check auth session
-  useEffect(() => {
-    let isMounted = true;
-
-    const checkUser = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!isMounted) return;
-
-      if (!session) {
-        setSession(null);
-        setIsAdmin(false);
-        setCheckingAuth(false);
-        return;
-      }
-
-      setSession(session);
-
-      // Verify if user is admin
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("is_admin")
-        .eq("id", session.user.id)
-        .maybeSingle();
-
-      if (isMounted) {
-        const adminStatus = profile?.is_admin || false;
-        setIsAdmin(adminStatus);
-        setCheckingAuth(false);
-        if (adminStatus) {
-          loadPolicies();
-        }
-      }
-    };
-
-    checkUser();
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, newSession) => {
-      if (isMounted) {
-        setSession(newSession);
-        if (!newSession) {
-          setIsAdmin(false);
-        }
-      }
-    });
-
-    return () => {
-      isMounted = false;
-      subscription.unsubscribe();
-    };
-  }, []);
 
   // Fetch all policy rows from individual tables
   const loadPolicies = async (targetType?: PolicyType, targetLocale?: Locale) => {
@@ -256,6 +196,12 @@ export default function PolicyManagerPage() {
     }
   };
 
+  // 마운트 시 약관 로드 (접근 제어는 proxy.ts 가 담당)
+  useEffect(() => {
+    loadPolicies();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Sync editor policy when active tab switches
   const handleTypeSelect = (type: PolicyType) => {
     setSelectedType(type);
@@ -307,6 +253,9 @@ export default function PolicyManagerPage() {
       // Upsert based on the (locale, effective_date) conflict.
       // 유일 제약은 (locale, effective_date) 다(supabase/migrations/20261106000000_db_i18n.sql).
       // 마이그레이션 전 DB 는 예전처럼 시행일만으로 겹침을 판단한다.
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
       const { error } = await supabase
         .from(tableName)
         .upsert(
@@ -372,31 +321,6 @@ export default function PolicyManagerPage() {
     }
   };
 
-  if (checkingAuth) {
-    return (
-      <div className="flex-grow flex items-center justify-center bg-zinc-950 text-white min-h-[calc(100vh-64px)]">
-        <p className="text-zinc-400 text-sm font-medium animate-pulse">인증 세션 확인 중...</p>
-      </div>
-    );
-  }
-
-  if (!session || !isAdmin) {
-    return (
-      <div className="flex-grow flex flex-col items-center justify-center bg-zinc-950 text-white min-h-[calc(100vh-64px)] px-6">
-        <div className="max-w-md w-full text-center space-y-4">
-          <h2 className="text-xl font-bold text-red-400">접근 권한이 없습니다.</h2>
-          <p className="text-zinc-400 text-sm">관리자 계정만 약관 관리가 가능합니다.</p>
-          <button
-            onClick={() => router.push("/login")}
-            className="w-full h-11 rounded-lg font-bold text-xs bg-[#FAEA4C] text-[#121318] hover:bg-[#FAEA4C]/90 active:scale-95 transition-all cursor-pointer flex items-center justify-center"
-          >
-            로그인 화면으로 이동
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   const activeVersions = dbPolicies[selectedType];
   const todayStr = getTodayString();
 
@@ -413,7 +337,7 @@ export default function PolicyManagerPage() {
 
   return (
     <div className="flex-grow bg-zinc-950 text-white p-6 min-h-[calc(100vh-64px)] flex flex-col">
-      <NavBar />
+      <ManagerNav />
 
       <div className="w-full max-w-7xl mx-auto flex-grow flex flex-col mt-6">
         {/* Top Header & Navigation Group Area */}

@@ -1,10 +1,8 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useMemo } from "react";
-import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/manager/browser-supabase";
-import type { Session } from "@/lib/manager/browser-supabase";
-import NavBar from "@/components/manager/ManagerNav";
+import ManagerNav from "@/components/manager/ManagerNav";
 import StyleIDUpdateNoticeModal, {
   NoticeModalType,
   MappingField,
@@ -136,12 +134,7 @@ function DownloadIcon(props: React.SVGProps<SVGSVGElement>) {
 }
 
 export default function DocsLogPage() {
-  const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-
-  // Auth States
-  const [session, setSession] = useState<Session | null>(null);
-  const [checkingAuth, setCheckingAuth] = useState(true);
 
   // Data States
   const [logs, setLogs] = useState<DocsLogItem[]>([]);
@@ -186,28 +179,6 @@ export default function DocsLogPage() {
     message: "",
   });
 
-  // Auth session check
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setCheckingAuth(false);
-      if (session) {
-        loadData();
-      }
-    });
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      if (session) {
-        loadData();
-      }
-    });
-
-    return () => subscription.unsubscribe();
-  }, []);
-
   // Fetch Docs Logs
   const loadData = async () => {
     setLoading(true);
@@ -226,10 +197,9 @@ export default function DocsLogPage() {
     }
   };
 
+  // 마운트 시와 필터가 바뀔 때 목록을 불러온다.
   useEffect(() => {
-    if (session) {
-      loadData();
-    }
+    loadData();
   }, [typeFilter]);
 
   // Handle File Selection
@@ -272,6 +242,10 @@ export default function DocsLogPage() {
     setUploadProgressMsg("1/3 파일 내용 분석 및 JSON 변환 중...");
 
     try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
       // 1. Parse File to JSON string
       const { jsonString } = await parseFileToJsonString(selectedFile);
 
@@ -475,34 +449,9 @@ export default function DocsLogPage() {
     );
   }, [logs, searchKeyword]);
 
-  if (checkingAuth) {
-    return (
-      <div className="flex-grow flex items-center justify-center bg-zinc-950 text-white min-h-[calc(100vh-64px)]">
-        <p className="text-zinc-400 text-sm font-medium animate-pulse">인증 세션 확인 중...</p>
-      </div>
-    );
-  }
-
-  if (!session) {
-    return (
-      <div className="flex-grow flex flex-col items-center justify-center bg-zinc-950 text-white min-h-[calc(100vh-64px)] px-6">
-        <div className="max-w-md w-full text-center space-y-4">
-          <h2 className="text-xl font-bold text-red-400">접근 권한이 없습니다.</h2>
-          <p className="text-zinc-400 text-sm">문서 로그를 확인하려면 로그인이 필요합니다.</p>
-          <button
-            onClick={() => router.push("/login")}
-            className="w-full h-11 rounded-lg font-bold text-xs bg-[#FAEA4C] text-[#121318] hover:bg-[#FAEA4C]/90 active:scale-95 transition-all cursor-pointer flex items-center justify-center"
-          >
-            로그인 화면으로 이동
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="flex-grow bg-zinc-950 text-white p-6 min-h-[calc(100vh-64px)] flex flex-col">
-      <NavBar />
+      <ManagerNav />
 
       {/* Main Container */}
       <div className="w-full max-w-7xl mx-auto flex-grow flex flex-col">

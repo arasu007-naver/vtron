@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import type { NotifyAppReleaseResponse } from "@/lib/stmx-core/api/app-release";
 
 import { jsonError } from "@/lib/manager/server/auth";
+import { authenticate, unauthorized } from "@/lib/supabase/route";
 import { APP_RELEASE_COLUMNS, toManagerAppRelease } from "@/lib/manager/server/app-release";
 import { sendAppUpdatePush } from "@/lib/manager/server/app-update-push";
 import { requireAdmin } from "@/lib/manager/server/auth";
@@ -24,8 +25,8 @@ export const maxDuration = 60;
 type Context = { params: Promise<{ id: string }> };
 
 export async function POST(req: Request, { params }: Context) {
-  const auth = await requireAdmin(req);
-  if (auth instanceof NextResponse) return auth;
+  const auth = await authenticate(req);
+  if (!auth) return unauthorized();
 
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) return jsonError("id is invalid", 400);

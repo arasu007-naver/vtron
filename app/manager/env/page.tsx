@@ -1,16 +1,10 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { supabase } from "@/lib/manager/browser-supabase";
-import type { Session } from "@/lib/manager/browser-supabase";
-import NavBar from "@/components/manager/ManagerNav";
+import { authFetch } from "@/lib/auth-client";
+import ManagerNav from "@/components/manager/ManagerNav";
 
 export default function EnvPage() {
-  const router = useRouter();
-  const [session, setSession] = useState<Session | null>(null);
-  const [checkingAuth, setCheckingAuth] = useState(true);
-  const [isAdmin, setIsAdmin] = useState(false);
   const [envData, setEnvData] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
@@ -18,49 +12,13 @@ export default function EnvPage() {
   const [visibleValues, setVisibleValues] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
-    let isMounted = true;
-
-    const checkUser = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!isMounted) return;
-
-      if (!session) {
-        setSession(null);
-        setIsAdmin(false);
-        setCheckingAuth(false);
-        return;
-      }
-
-      setSession(session);
-
-      // Verify if user is admin
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("is_admin")
-        .eq("id", session.user.id)
-        .maybeSingle();
-
-      if (isMounted) {
-        const adminStatus = profile?.is_admin || false;
-        setIsAdmin(adminStatus);
-        setCheckingAuth(false);
-        if (adminStatus) {
-          fetchEnvs(session.access_token);
-        }
-      }
-    };
-
-    checkUser();
+    fetchEnvs();
   }, []);
 
-  const fetchEnvs = async (token: string) => {
+  const fetchEnvs = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/manager/env", {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
+      const res = await authFetch("/api/manager/env");
       if (res.ok) {
         const data = await res.json();
         setEnvData(data.env || {});
@@ -99,31 +57,6 @@ export default function EnvPage() {
     }));
   };
 
-  if (checkingAuth) {
-    return (
-      <div className="flex-grow flex items-center justify-center bg-zinc-950 text-white min-h-screen">
-        <p className="text-zinc-400 text-sm font-medium animate-pulse">인증 세션 확인 중...</p>
-      </div>
-    );
-  }
-
-  if (!session || !isAdmin) {
-    return (
-      <div className="flex-grow flex flex-col items-center justify-center bg-zinc-950 text-white min-h-screen px-6">
-        <div className="max-w-md w-full text-center space-y-4">
-          <h2 className="text-xl font-bold text-red-400">접근 권한이 없습니다.</h2>
-          <p className="text-zinc-400 text-sm">관리자 계정만 환경변수 조회가 가능합니다.</p>
-          <button
-            onClick={() => router.push("/login")}
-            className="w-full h-11 rounded-lg font-bold text-xs bg-[#FAEA4C] text-[#121318] hover:bg-[#FAEA4C]/90 active:scale-95 transition-all cursor-pointer flex items-center justify-center"
-          >
-            로그인 화면으로 이동
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   // Filter keys based on search input
   const filteredKeys = Object.keys(envData).filter((key) =>
     key.toLowerCase().includes(search.toLowerCase())
@@ -131,7 +64,7 @@ export default function EnvPage() {
 
   return (
     <div className="flex flex-col bg-zinc-950 text-white min-h-screen">
-      <NavBar />
+      <ManagerNav />
       
       <div className="flex-grow p-6 flex flex-col max-w-7xl w-full mx-auto">
         {/* Header */}

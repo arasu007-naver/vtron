@@ -20,10 +20,8 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/manager/browser-supabase";
-import type { Session } from "@/lib/manager/browser-supabase";
-import NavBar from "@/components/manager/ManagerNav";
+import ManagerNav from "@/components/manager/ManagerNav";
 
 /* ------------------------------------------------------------------ 타입 */
 
@@ -149,10 +147,6 @@ async function fetchAll<T>(table: string, columns: string): Promise<T[]> {
 /* ------------------------------------------------------------------ 화면 */
 
 export default function SignupStatsPage() {
-  const router = useRouter();
-  const [session, setSession] = useState<Session | null>(null);
-  const [checkingAuth, setCheckingAuth] = useState(true);
-  const [isAdmin, setIsAdmin] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -182,50 +176,7 @@ export default function SignupStatsPage() {
   }, []);
 
   useEffect(() => {
-    let isMounted = true;
-
-    const checkUser = async () => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (!isMounted) return;
-
-      if (!session) {
-        setSession(null);
-        setIsAdmin(false);
-        setCheckingAuth(false);
-        return;
-      }
-
-      setSession(session);
-
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("is_admin")
-        .eq("id", session.user.id)
-        .maybeSingle();
-
-      if (!isMounted) return;
-      setIsAdmin(profile?.is_admin || false);
-      setCheckingAuth(false);
-      if (profile?.is_admin) loadStats();
-    };
-
-    checkUser();
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, newSession) => {
-      if (isMounted) {
-        setSession(newSession);
-        if (!newSession) setIsAdmin(false);
-      }
-    });
-
-    return () => {
-      isMounted = false;
-      subscription.unsubscribe();
-    };
+    loadStats();
   }, [loadStats]);
 
   /* ------------------------------------------------------------ 집계 */
@@ -398,34 +349,9 @@ export default function SignupStatsPage() {
 
   /* ------------------------------------------------------------ 렌더 */
 
-  if (checkingAuth) {
-    return (
-      <div className="flex-grow flex items-center justify-center bg-zinc-950 text-white min-h-[calc(100vh-64px)]">
-        <p className="text-zinc-400 text-sm font-medium animate-pulse">인증 세션 확인 중...</p>
-      </div>
-    );
-  }
-
-  if (!session || !isAdmin) {
-    return (
-      <div className="flex-grow flex flex-col items-center justify-center bg-zinc-950 text-white min-h-[calc(100vh-64px)] px-6">
-        <div className="max-w-md w-full text-center space-y-4">
-          <h2 className="text-xl font-bold text-red-400">접근 권한이 없습니다.</h2>
-          <p className="text-zinc-400 text-sm">관리자 계정만 가입자 통계를 조회할 수 있습니다.</p>
-          <button
-            onClick={() => router.push("/login")}
-            className="w-full h-11 rounded-lg font-bold text-xs bg-[#FAEA4C] text-[#121318] hover:bg-[#FAEA4C]/90 active:scale-95 transition-all cursor-pointer flex items-center justify-center"
-          >
-            로그인 화면으로 이동
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="flex-grow bg-zinc-950 text-white p-6 min-h-[calc(100vh-64px)] flex flex-col">
-      <NavBar />
+      <ManagerNav />
 
       <div className="w-full max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between pb-6 border-b border-zinc-800 gap-4 mb-6">
         <div>

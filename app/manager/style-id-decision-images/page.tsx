@@ -1,21 +1,14 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { useRouter } from "next/navigation";
-import type { Session } from "@/lib/manager/browser-supabase";
 import { STYLE_ID_TRAITS, type StyleIdDecisionImage } from "@/lib/stmx-core/style-id-decision";
-import { supabase } from "@/lib/manager/browser-supabase";
 import { listStyleIdDecisionImages } from "@/lib/manager/style-id-decision-images-api";
-import NavBar from "@/components/manager/ManagerNav";
+import ManagerNav from "@/components/manager/ManagerNav";
 import StyleIDDecisionImageModal from "@/components/manager/StyleIDDecisionImageModal";
 
 const PAGE_SIZE = 20;
 
 export default function StyleIdDecisionImagesPage() {
-  const router = useRouter();
-  const [session, setSession] = useState<Session | null>(null);
-  const [checkingAuth, setCheckingAuth] = useState(true);
-  const [isAdmin, setIsAdmin] = useState(false);
 
   const [items, setItems] = useState<StyleIdDecisionImage[]>([]);
   const [loading, setLoading] = useState(false);
@@ -45,43 +38,7 @@ export default function StyleIdDecisionImagesPage() {
   }, []);
 
   useEffect(() => {
-    let isMounted = true;
-    const checkUser = async () => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (!isMounted) return;
-      if (!session) {
-        setSession(null);
-        setIsAdmin(false);
-        setCheckingAuth(false);
-        return;
-      }
-      setSession(session);
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("is_admin")
-        .eq("id", session.user.id)
-        .maybeSingle();
-      if (!isMounted) return;
-      const userIsAdmin = profile?.is_admin || false;
-      setIsAdmin(userIsAdmin);
-      setCheckingAuth(false);
-      if (userIsAdmin) load(1);
-    };
-    checkUser();
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, newSession) => {
-      if (isMounted) {
-        setSession(newSession);
-        if (!newSession) setIsAdmin(false);
-      }
-    });
-    return () => {
-      isMounted = false;
-      subscription.unsubscribe();
-    };
+    load(1);
   }, [load]);
 
   const handlePageChange = (newPage: number) => {
@@ -105,37 +62,12 @@ export default function StyleIdDecisionImagesPage() {
     load(1);
   };
 
-  if (checkingAuth) {
-    return (
-      <div className="flex-grow flex items-center justify-center bg-zinc-950 text-white min-h-[calc(100vh-64px)]">
-        <p className="text-zinc-400 text-sm font-medium animate-pulse">인증 세션 확인 중...</p>
-      </div>
-    );
-  }
-
-  if (!session || !isAdmin) {
-    return (
-      <div className="flex-grow flex flex-col items-center justify-center bg-zinc-950 text-white min-h-[calc(100vh-64px)] px-6">
-        <div className="max-w-md w-full text-center space-y-4">
-          <h2 className="text-xl font-bold text-red-400">접근 권한이 없습니다.</h2>
-          <p className="text-zinc-400 text-sm">관리자 계정만 설문 이미지 관리가 가능합니다.</p>
-          <button
-            onClick={() => router.push("/login")}
-            className="w-full h-11 rounded-lg font-bold text-xs bg-[#FAEA4C] text-[#121318] hover:bg-[#FAEA4C]/90 active:scale-95 transition-all cursor-pointer flex items-center justify-center"
-          >
-            로그인 화면으로 이동
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   const pageBtn =
     "w-8 h-8 rounded-lg bg-zinc-900 border border-zinc-800 text-xs font-bold hover:bg-zinc-800 disabled:opacity-30 disabled:hover:bg-zinc-900 cursor-pointer transition-colors";
 
   return (
     <div className="flex-grow bg-zinc-950 text-white p-6 min-h-[calc(100vh-64px)] flex flex-col">
-      <NavBar />
+      <ManagerNav />
 
       {/* Pagination 영역: 왼쪽 총 개수, 오른쪽 끝 [+] + pagination 버튼 그룹 */}
       <div

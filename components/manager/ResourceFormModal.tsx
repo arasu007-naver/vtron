@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { supabase } from "@/lib/manager/browser-supabase";
+import { authFetch } from "@/lib/auth-client";
 
 export interface ResourceItem {
   id?: string;
@@ -105,25 +105,14 @@ export default function ResourceFormModal({
     setSuccessMsg("");
 
     try {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-
-      if (!session) {
-        throw new Error("로그인 세션이 만료되었습니다. 다시 로그인해 주세요.");
-      }
-
       const formData = new FormData();
       formData.append("file", file);
       if (name.trim()) {
         formData.append("name", name.trim());
       }
 
-      const response = await fetch("/api/manager/resources/upload", {
+      const response = await authFetch("/api/manager/resources/upload", {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${session.access_token}`,
-        },
         body: formData,
       });
 
@@ -198,20 +187,11 @@ export default function ResourceFormModal({
     setSuccessMsg("");
 
     try {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-
-      if (!session) {
-        throw new Error("로그인 세션이 만료되었습니다. 다시 로그인해 주세요.");
-      }
-
       if (resourceToEdit?.id) {
-        const res = await fetch("/api/manager/resources", {
+        const res = await authFetch("/api/manager/resources", {
           method: "PUT",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${session.access_token}`,
           },
           body: JSON.stringify({
             id: resourceToEdit.id,
@@ -227,11 +207,10 @@ export default function ResourceFormModal({
           throw new Error(data.error || "리소스 수정에 실패했습니다.");
         }
       } else {
-        const res = await fetch("/api/manager/resources", {
+        const res = await authFetch("/api/manager/resources", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${session.access_token}`,
           },
           body: JSON.stringify({
             resource_type: currentResourceType,
@@ -269,19 +248,8 @@ export default function ResourceFormModal({
     setSuccessMsg("");
 
     try {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-
-      if (!session) {
-        throw new Error("로그인 세션이 만료되었습니다. 다시 로그인해 주세요.");
-      }
-
-      const res = await fetch(`/api/manager/resources?id=${resourceToEdit.id}`, {
+      const res = await authFetch(`/api/manager/resources?id=${resourceToEdit.id}`, {
         method: "DELETE",
-        headers: {
-          Authorization: `Bearer ${session.access_token}`,
-        },
       });
 
       const data = await res.json();

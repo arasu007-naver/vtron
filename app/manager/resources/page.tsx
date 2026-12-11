@@ -1,17 +1,12 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/manager/browser-supabase";
-import type { Session } from "@/lib/manager/browser-supabase";
-import NavBar from "@/components/manager/ManagerNav";
+import { authFetch } from "@/lib/auth-client";
+import ManagerNav from "@/components/manager/ManagerNav";
 import ResourceFormModal, { ResourceItem } from "@/components/manager/ResourceFormModal";
 
 export default function ResourcesPage() {
-  const router = useRouter();
-  const [session, setSession] = useState<Session | null>(null);
-  const [checkingAuth, setCheckingAuth] = useState(true);
-  const [isAdmin, setIsAdmin] = useState(false);
 
   // Data States
   const [resources, setResources] = useState<ResourceItem[]>([]);
@@ -67,60 +62,10 @@ export default function ResourcesPage() {
     [typeFilter, searchQuery]
   );
 
-  // Check auth session
   useEffect(() => {
-    let isMounted = true;
-
-    const checkUser = async () => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (!isMounted) return;
-
-      if (!session) {
-        setSession(null);
-        setIsAdmin(false);
-        setCheckingAuth(false);
-        return;
-      }
-
-      setSession(session);
-
-      // Verify admin role
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("is_admin")
-        .eq("id", session.user.id)
-        .maybeSingle();
-
-      if (isMounted) {
-        const userIsAdmin = profile?.is_admin || false;
-        setIsAdmin(userIsAdmin);
-        setCheckingAuth(false);
-        if (userIsAdmin) {
-          loadResources(1);
-        }
-      }
-    };
-
-    checkUser();
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, newSession) => {
-      if (isMounted) {
-        setSession(newSession);
-        if (!newSession) {
-          setIsAdmin(false);
-        }
-      }
-    });
-
-    return () => {
-      isMounted = false;
-      subscription.unsubscribe();
-    };
-  }, [loadResources]);
+    loadResources(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handlePageChange = (newPage: number) => {
     if (newPage < 1 || newPage > totalPages) return;
@@ -151,19 +96,8 @@ export default function ResourcesPage() {
     if (!confirm(`'${resource.name}' 리소스를 정말 삭제하시겠습니까?`)) return;
 
     try {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-
-      if (!session) {
-        throw new Error("로그인 세션이 만료되었습니다. 다시 로그인해 주세요.");
-      }
-
-      const res = await fetch(`/api/manager/resources?id=${resource.id}`, {
+      const res = await authFetch(`/api/manager/resources?id=${resource.id}`, {
         method: "DELETE",
-        headers: {
-          Authorization: `Bearer ${session.access_token}`,
-        },
       });
 
       const data = await res.json();
@@ -218,34 +152,9 @@ export default function ResourcesPage() {
     }
   };
 
-  if (checkingAuth) {
-    return (
-      <div className="flex-grow flex items-center justify-center bg-zinc-950 text-white min-h-[calc(100vh-64px)]">
-        <p className="text-zinc-400 text-sm font-medium animate-pulse">인증 세션 확인 중...</p>
-      </div>
-    );
-  }
-
-  if (!session || !isAdmin) {
-    return (
-      <div className="flex-grow flex flex-col items-center justify-center bg-zinc-950 text-white min-h-[calc(100vh-64px)] px-6">
-        <div className="max-w-md w-full text-center space-y-4">
-          <h2 className="text-xl font-bold text-red-400">접근 권한이 없습니다.</h2>
-          <p className="text-zinc-400 text-sm">관리자 계정만 리소스 관리가 가능합니다.</p>
-          <button
-            onClick={() => router.push("/login")}
-            className="w-full h-11 rounded-lg font-bold text-xs bg-[#FAEA4C] text-[#121318] hover:bg-[#FAEA4C]/90 active:scale-95 transition-all cursor-pointer flex items-center justify-center"
-          >
-            로그인 화면으로 이동
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="flex-grow bg-zinc-950 text-white p-6 min-h-[calc(100vh-64px)] flex flex-col">
-      <NavBar />
+      <ManagerNav />
 
       {/* Top Header Row */}
       <div className="w-full max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between pb-6 border-b border-zinc-800 gap-4 mb-6">

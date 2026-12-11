@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/manager/server/auth";
+import { authenticate, unauthorized } from "@/lib/supabase/route";
 import { getSupabaseAdmin } from "@/lib/manager/server/auth";
 import { DEFAULT_LOCALE } from "@/lib/stmx-core/i18n/config";
 import { rowLocaleOf } from "@/lib/stmx-core/i18n/localize";
@@ -197,8 +197,8 @@ async function handleUpdateStyleCards() {
 
 export async function POST(req: NextRequest) {
   try {
-    const admin = await requireAdmin(req);
-    if (admin instanceof NextResponse) return admin;
+    const admin = await authenticate(req);
+    if (!admin) return unauthorized();
 
     return await handleUpdateStyleCards();
   } catch (err: any) {
@@ -213,8 +213,8 @@ export async function POST(req: NextRequest) {
 /** 갱신 대상 인원만 센다. 관리자 화면이 확인 창을 열 때 부르므로 데이터를 바꾸면 안 된다. */
 export async function GET(req: NextRequest) {
   try {
-    const admin = await requireAdmin(req);
-    if (admin instanceof NextResponse) return admin;
+    const admin = await authenticate(req);
+    if (!admin) return unauthorized();
 
     const { count, error } = await getSupabaseAdmin()
       .from("profiles")

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
-import { jsonError, requireAdmin } from "@/lib/manager/server/auth";
+import { jsonError } from "@/lib/manager/server/auth";
+import { authenticate, unauthorized } from "@/lib/supabase/route";
 import { addAppTester } from "@/lib/manager/server/app-access";
 import {
   AppStoreConnectError,
@@ -34,8 +35,8 @@ function failure(error: unknown, action: string) {
 }
 
 export async function GET(req: Request) {
-  const auth = await requireAdmin(req);
-  if (auth instanceof NextResponse) return auth;
+  const auth = await authenticate(req);
+  if (!auth) return unauthorized();
 
   try {
     return NextResponse.json(await listTesters());
@@ -45,8 +46,8 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const auth = await requireAdmin(req);
-  if (auth instanceof NextResponse) return auth;
+  const auth = await authenticate(req);
+  if (!auth) return unauthorized();
 
   const body = (await req.json().catch(() => null)) as
     | { email?: unknown; firstName?: unknown; lastName?: unknown }
@@ -68,8 +69,8 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  const auth = await requireAdmin(req);
-  if (auth instanceof NextResponse) return auth;
+  const auth = await authenticate(req);
+  if (!auth) return unauthorized();
 
   const email = new URL(req.url).searchParams.get("email")?.trim() ?? "";
   if (!EMAIL.test(email)) return jsonError("A valid email is required", 400);

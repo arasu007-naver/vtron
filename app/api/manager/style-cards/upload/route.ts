@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/manager/server/auth";
+import { authenticate, unauthorized } from "@/lib/supabase/route";
 import { getAdminSupabase } from "@/lib/supabase/server";
 
 export async function POST(req: NextRequest) {
   try {
     const supabaseAdmin = getAdminSupabase();
-    const admin = await requireAdmin(req);
-    if (admin instanceof NextResponse) return admin;
+    const admin = await authenticate(req);
+    if (!admin) return unauthorized();
 
     const formData = await req.formData();
     const file = formData.get("file") as File | null;

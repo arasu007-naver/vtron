@@ -1,13 +1,10 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { supabase } from "@/lib/manager/browser-supabase";
-import type { Session } from "@/lib/manager/browser-supabase";
 import { getStyleCodes, getStyleTemplates, deleteStyleTemplate, STYLE_CODE_TRANSLATED_FIELDS } from "@/lib/manager/style-api";
 import StyleCodeFormModal from "@/components/manager/StyleCodeFormModal";
 import StyleTemplateFormModal from "@/components/manager/StyleTemplateFormModal";
-import NavBar from "@/components/manager/ManagerNav";
+import ManagerNav from "@/components/manager/ManagerNav";
 import TranslationBadge from "@/components/manager/TranslationBadge";
 import { rowLocaleOf, translationCoverage } from "@/lib/stmx-core/i18n/localize";
 import { DEFAULT_LOCALE } from "@/lib/stmx-core/i18n/config";
@@ -37,10 +34,6 @@ interface StyleTemplateItem {
 }
 
 export default function StyleCodePage() {
-  const router = useRouter();
-  const [session, setSession] = useState<Session | null>(null);
-  const [checkingAuth, setCheckingAuth] = useState(true);
-  const [isAdmin, setIsAdmin] = useState(false);
 
   // Database Data States
   const [styleCodes, setStyleCodes] = useState<StyleCodeItem[]>([]);
@@ -57,49 +50,9 @@ export default function StyleCodePage() {
   const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
   const [styleToEdit, setStyleToEdit] = useState<StyleCodeItem | null>(null);
 
-  // 로그인 세션과 관리자 여부(profiles.is_admin)를 확인한다. 관리자일 때만 목록을 불러온다.
-  // 화면의 이 확인은 안내용이고, 실제 쓰기 차단은 /api/manager/style-codes 의 requireAdmin 이 한다.
+  // 목록은 마운트 시 바로 불러온다. 접근 제어는 proxy.ts 와 /api/manager/* 가 한다.
   useEffect(() => {
-    let isMounted = true;
-
-    const applySession = async (next: Session | null) => {
-      if (!isMounted) return;
-      setSession(next);
-      if (!next) {
-        setIsAdmin(false);
-        setCheckingAuth(false);
-        return;
-      }
-
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("is_admin")
-        .eq("id", next.user.id)
-        .maybeSingle();
-      if (!isMounted) return;
-
-      const admin = !!profile?.is_admin;
-      setIsAdmin(admin);
-      setCheckingAuth(false);
-      if (admin) loadData();
-    };
-
-    supabase.auth.getSession().then(({ data: { session } }) => applySession(session));
-
-    // 토큰 갱신(TOKEN_REFRESHED)마다 다시 조회하지 않도록 로그인·로그아웃만 따른다.
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_IN" || event === "SIGNED_OUT") {
-        // 콜백 안에서 supabase 를 바로 부르면 auth 잠금에 걸릴 수 있어 다음 틱으로 미룬다.
-        setTimeout(() => applySession(session), 0);
-      }
-    });
-
-    return () => {
-      isMounted = false;
-      subscription.unsubscribe();
-    };
+    loadData();
   }, []);
 
   // Fetch templates when selected style code changes
@@ -184,52 +137,10 @@ export default function StyleCodePage() {
     return `${ageStr} · ${genderStr}`;
   };
 
-  if (checkingAuth) {
-    return (
-      <div className="flex-grow flex items-center justify-center bg-zinc-950 text-white min-h-[calc(100vh-64px)]">
-        <p className="text-zinc-400 text-sm font-medium animate-pulse">인증 세션 확인 중...</p>
-      </div>
-    );
-  }
-
-  if (!session) {
-    return (
-      <div className="flex-grow flex flex-col items-center justify-center bg-zinc-950 text-white min-h-[calc(100vh-64px)] px-6">
-        <div className="max-w-md w-full text-center space-y-4">
-          <h2 className="text-xl font-bold text-red-400">접근 권한이 없습니다.</h2>
-          <p className="text-zinc-400 text-sm">스타일 아이디를 조회하려면 로그인이 필요합니다.</p>
-          <button
-            onClick={() => router.push("/login")}
-            className="w-full h-11 rounded-lg font-bold text-xs bg-[#FAEA4C] text-[#121318] hover:bg-[#FAEA4C]/90 active:scale-95 transition-all cursor-pointer flex items-center justify-center"
-          >
-            로그인 화면으로 이동
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  if (!isAdmin) {
-    return (
-      <div className="flex-grow flex flex-col items-center justify-center bg-zinc-950 text-white min-h-[calc(100vh-64px)] px-6">
-        <div className="max-w-md w-full text-center space-y-4">
-          <h2 className="text-xl font-bold text-red-400">접근 권한이 없습니다.</h2>
-          <p className="text-zinc-400 text-sm">이 페이지는 STMX 관리자 계정으로 로그인한 경우에만 사용할 수 있습니다.</p>
-          <button
-            onClick={() => router.push("/manager")}
-            className="w-full h-11 rounded-lg font-bold text-xs bg-[#FAEA4C] text-[#121318] hover:bg-[#FAEA4C]/90 active:scale-95 transition-all cursor-pointer flex items-center justify-center"
-          >
-            관리자 홈으로 이동
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="flex-grow bg-zinc-950 text-white p-6 min-h-[calc(100vh-64px)] flex flex-col">
 
-      <NavBar />
+      <ManagerNav />
       {/* Top Navigation Row */}
       <div className="w-full max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between pb-6 border-b border-zinc-800 gap-4 mb-8">
         <div>

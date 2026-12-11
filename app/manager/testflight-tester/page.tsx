@@ -1,11 +1,9 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import type { Session } from "@/lib/manager/browser-supabase";
 
-import NavBar from "@/components/manager/ManagerNav";
-import { supabase } from "@/lib/manager/browser-supabase";
+import { authFetch } from "@/lib/auth-client";
+import ManagerNav from "@/components/manager/ManagerNav";
 
 /**
  * TestFlight 테스터 관리 — 이메일로 초대하고, 그룹의 테스터를 보고, 뺀다.
@@ -41,10 +39,6 @@ const STATE_COLOR: Record<string, string> = {
 };
 
 export default function TestFlightTesterPage() {
-  const router = useRouter();
-  const [session, setSession] = useState<Session | null>(null);
-  const [checkingAuth, setCheckingAuth] = useState(true);
-  const [isAdmin, setIsAdmin] = useState(false);
 
   const [testers, setTesters] = useState<Tester[]>([]);
   const [loading, setLoading] = useState(false);
@@ -58,11 +52,11 @@ export default function TestFlightTesterPage() {
   const [removing, setRemoving] = useState<string | null>(null);
   const [search, setSearch] = useState("");
 
-  const fetchTesters = useCallback(async (token: string) => {
+  const fetchTesters = useCallback(async () => {
     setLoading(true);
     setListError(null);
     try {
-      const res = await fetch(API, { headers: { Authorization: `Bearer ${token}` } });
+      const res = await authFetch(API);
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `목록을 불러오지 못했습니다 (${res.status})`);
       setTesters(data.testers || []);
@@ -74,51 +68,18 @@ export default function TestFlightTesterPage() {
   }, []);
 
   useEffect(() => {
-    let isMounted = true;
-
-    const checkUser = async () => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (!isMounted) return;
-
-      if (!session) {
-        setCheckingAuth(false);
-        return;
-      }
-      setSession(session);
-
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("is_admin")
-        .eq("id", session.user.id)
-        .maybeSingle();
-
-      if (!isMounted) return;
-      const admin = profile?.is_admin || false;
-      setIsAdmin(admin);
-      setCheckingAuth(false);
-      if (admin) fetchTesters(session.access_token);
-    };
-
-    checkUser();
-    return () => {
-      isMounted = false;
-    };
+    fetchTesters();
   }, [fetchTesters]);
 
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!session || submitting) return;
+    if (submitting) return;
     setSubmitting(true);
     setNotice(null);
     try {
-      const res = await fetch(API, {
+      const res = await authFetch(API, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${session.access_token}`,
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: email.trim(), firstName: firstName.trim(), lastName: lastName.trim() }),
       });
       const data = await res.json().catch(() => ({}));
@@ -133,7 +94,7 @@ export default function TestFlightTesterPage() {
       setEmail("");
       setFirstName("");
       setLastName("");
-      fetchTesters(session.access_token);
+      fetchTesters();
     } catch (err) {
       setNotice({ kind: "error", text: (err as Error).message });
     } finally {
@@ -142,14 +103,13 @@ export default function TestFlightTesterPage() {
   };
 
   const handleRemove = async (tester: Tester) => {
-    if (!session || !tester.email) return;
+    if (!tester.email) return;
     if (!window.confirm(`${tester.email} 님을 테스터 그룹에서 뺄까요?`)) return;
     setRemoving(tester.id);
     setNotice(null);
     try {
-      const res = await fetch(`${API}?email=${encodeURIComponent(tester.email)}`, {
+      const res = await authFetch(`${API}?email=${encodeURIComponent(tester.email)}`, {
         method: "DELETE",
-        headers: { Authorization: `Bearer ${session.access_token}` },
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `삭제에 실패했습니다 (${res.status})`);
@@ -162,31 +122,6 @@ export default function TestFlightTesterPage() {
     }
   };
 
-  if (checkingAuth) {
-    return (
-      <div className="flex-grow flex items-center justify-center bg-zinc-950 text-white min-h-screen">
-        <p className="text-zinc-400 text-sm font-medium animate-pulse">인증 세션 확인 중...</p>
-      </div>
-    );
-  }
-
-  if (!session || !isAdmin) {
-    return (
-      <div className="flex-grow flex flex-col items-center justify-center bg-zinc-950 text-white min-h-screen px-6">
-        <div className="max-w-md w-full text-center space-y-4">
-          <h2 className="text-xl font-bold text-red-400">접근 권한이 없습니다.</h2>
-          <p className="text-zinc-400 text-sm">관리자 계정만 TestFlight 테스터를 관리할 수 있습니다.</p>
-          <button
-            onClick={() => router.push("/login")}
-            className="w-full h-11 rounded-lg font-bold text-xs bg-[#FAEA4C] text-[#121318] hover:bg-[#FAEA4C]/90 active:scale-95 transition-all cursor-pointer flex items-center justify-center"
-          >
-            로그인 화면으로 이동
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   const q = search.trim().toLowerCase();
   const filtered = q
     ? testers.filter((t) =>
@@ -196,7 +131,7 @@ export default function TestFlightTesterPage() {
 
   return (
     <div className="flex flex-col bg-zinc-950 text-white min-h-screen">
-      <NavBar />
+      <ManagerNav />
 
       <div className="flex-grow p-6 flex flex-col max-w-5xl w-full mx-auto">
         <div className="pb-6 border-b border-zinc-800 mb-6">
@@ -279,7 +214,7 @@ export default function TestFlightTesterPage() {
             />
             <button
               type="button"
-              onClick={() => fetchTesters(session.access_token)}
+              onClick={() => fetchTesters()}
               disabled={loading}
               className="h-9 px-3 rounded-lg border border-zinc-700 text-xs hover:bg-zinc-800 cursor-pointer disabled:opacity-40"
             >

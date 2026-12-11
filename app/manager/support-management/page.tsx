@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/manager/browser-supabase";
-import NavBar from "@/components/manager/ManagerNav";
+import ManagerNav from "@/components/manager/ManagerNav";
 import NoticeFormModal from "@/components/manager/NoticeFormModal";
 import InquiryReplyFormModal from "@/components/manager/InquiryReplyFormModal";
 import FAQFormModal from "@/components/manager/FAQFormModal";
@@ -55,7 +55,6 @@ const ITEMS_PER_PAGE = 5;
 
 export default function SupportManagementPage() {
   const router = useRouter();
-  const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [activeTab, setActiveTab] = useState<"notice" | "inquiry" | "faq">("notice");
 
   // Data lists & page counts
@@ -83,49 +82,13 @@ export default function SupportManagementPage() {
   const [expandedInquiryId, setExpandedInquiryId] = useState<string | null>(null);
 
   useEffect(() => {
-    checkAdminAccess();
-  }, []);
+    setCurrentPage(1);
+    loadData(1);
+  }, [activeTab]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (isAdmin) {
-      setCurrentPage(1);
-      loadData(1);
-    }
-  }, [activeTab, isAdmin]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    if (isAdmin) {
-      loadData(currentPage);
-    }
+    loadData(currentPage);
   }, [currentPage]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const checkAdminAccess = async () => {
-    try {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const user = sessionData?.session?.user;
-      if (!user) {
-        setIsAdmin(false);
-        router.replace("/");
-        return;
-      }
-
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("is_admin")
-        .eq("id", user.id)
-        .maybeSingle();
-
-      if (profile?.is_admin) {
-        setIsAdmin(true);
-      } else {
-        setIsAdmin(false);
-        router.replace("/");
-      }
-    } catch {
-      setIsAdmin(false);
-      router.replace("/");
-    }
-  };
 
   const loadData = async (page: number) => {
     setLoading(true);
@@ -229,19 +192,11 @@ export default function SupportManagementPage() {
     loadData(currentPage);
   };
 
-  if (isAdmin === null) {
-    return (
-      <div className="flex h-screen w-screen items-center justify-center bg-white">
-        <span className="h-8 w-8 animate-spin rounded-full border-4 border-[#E0E3E8] border-t-[#101317]" />
-      </div>
-    );
-  }
-
   const totalPages = Math.ceil(totalCount / ITEMS_PER_PAGE) || 1;
 
   return (
     <div className="min-h-screen w-full flex flex-col bg-[#F8F9FA] select-none text-[#101317]">
-      <NavBar />
+      <ManagerNav />
 
       {/* Centered Desktop Container wrapper */}
       <div className="max-w-5xl mx-auto w-full bg-white flex-1 flex flex-col border-x border-[#E0E3E8] shadow-sm">

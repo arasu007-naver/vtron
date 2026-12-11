@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/manager/server/auth";
+import { authenticate, unauthorized } from "@/lib/supabase/route";
 import { getSupabaseAdmin } from "@/lib/manager/server/auth";
 
 // GET - style_card_logs 목록 및 검색/필터/페이지네이션 조회
 export async function GET(req: NextRequest) {
   try {
-    const admin = await requireAdmin(req);
-    if (admin instanceof NextResponse) return admin;
+    const admin = await authenticate(req);
+    if (!admin) return unauthorized();
 
     const supabaseAdmin = getSupabaseAdmin();
     const { searchParams } = new URL(req.url);
@@ -90,8 +90,8 @@ export async function GET(req: NextRequest) {
 // DELETE - style_card_logs 항목 삭제 (단건 또는 일괄)
 export async function DELETE(req: NextRequest) {
   try {
-    const admin = await requireAdmin(req);
-    if (admin instanceof NextResponse) return admin;
+    const admin = await authenticate(req);
+    if (!admin) return unauthorized();
 
     const supabaseAdmin = getSupabaseAdmin();
     const body = await req.json().catch(() => ({}));

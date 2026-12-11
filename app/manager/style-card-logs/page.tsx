@@ -1,11 +1,10 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "@/lib/manager/browser-supabase";
-import type { Session } from "@/lib/manager/browser-supabase";
-import NavBar from "@/components/manager/ManagerNav";
+import { authFetch } from "@/lib/auth-client";
+import ManagerNav from "@/components/manager/ManagerNav";
 
 // Inline SVG Icons
 function SearchIcon(props: React.SVGProps<SVGSVGElement>) {
@@ -167,11 +166,6 @@ interface StyleCardLogItem {
 }
 
 export default function StyleCardLogsPage() {
-  const router = useRouter();
-  const [session, setSession] = useState<Session | null>(null);
-  const [checkingAuth, setCheckingAuth] = useState(true);
-  const [isAdmin, setIsAdmin] = useState(false);
-
   // Data states
   const [logs, setLogs] = useState<StyleCardLogItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -203,50 +197,6 @@ export default function StyleCardLogsPage() {
     return () => clearTimeout(timer);
   }, [toastMsg]);
 
-  // Auth check
-  useEffect(() => {
-    let isMounted = true;
-
-    const checkUser = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!isMounted) return;
-
-      if (!session) {
-        setSession(null);
-        setIsAdmin(false);
-        setCheckingAuth(false);
-        return;
-      }
-
-      setSession(session);
-
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("is_admin")
-        .eq("id", session.user.id)
-        .maybeSingle();
-
-      if (isMounted) {
-        setIsAdmin(profile?.is_admin || false);
-        setCheckingAuth(false);
-      }
-    };
-
-    checkUser();
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, newSession) => {
-      if (isMounted) {
-        setSession(newSession);
-        if (!newSession) setIsAdmin(false);
-      }
-    });
-
-    return () => {
-      isMounted = false;
-      subscription.unsubscribe();
-    };
-  }, []);
-
   // Fetch logs via API (Admin Service Role Client on server)
   const fetchLogs = useCallback(async () => {
     setLoading(true);
@@ -262,10 +212,7 @@ export default function StyleCardLogsPage() {
         params.set("search", searchQuery.trim());
       }
 
-      const { data: { session: current } } = await supabase.auth.getSession();
-      const res = await fetch(`/api/manager/style-card-logs?${params.toString()}`, {
-        headers: { Authorization: `Bearer ${current?.access_token ?? ""}` },
-      });
+      const res = await authFetch(`/api/manager/style-card-logs?${params.toString()}`);
       const data = await res.json();
 
       if (!res.ok || data.error) {
@@ -310,10 +257,8 @@ export default function StyleCardLogsPage() {
   }, [page, pageSize, reasonFilter, sortOrder, searchQuery]);
 
   useEffect(() => {
-    if (isAdmin) {
-      fetchLogs();
-    }
-  }, [isAdmin, fetchLogs]);
+    fetchLogs();
+  }, [fetchLogs]);
 
   // Client-side search filtering
   const filteredLogs = useMemo(() => {
@@ -376,13 +321,9 @@ export default function StyleCardLogsPage() {
     if (deleteModal.ids.length === 0 || isDeleting) return;
     setIsDeleting(true);
     try {
-      const { data: { session: current } } = await supabase.auth.getSession();
-      const res = await fetch("/api/manager/style-card-logs", {
+      const res = await authFetch("/api/manager/style-card-logs", {
         method: "DELETE",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${current?.access_token ?? ""}`,
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ids: deleteModal.ids }),
       });
       const data = await res.json();
@@ -471,43 +412,9 @@ export default function StyleCardLogsPage() {
     return ages;
   };
 
-  if (checkingAuth) {
-    return (
-      <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <RefreshIcon className="w-8 h-8 animate-spin text-amber-400" />
-          <p className="text-zinc-400 text-sm">관리자 권한 확인 중...</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (!isAdmin) {
-    return (
-      <div className="min-h-screen bg-zinc-950 text-white flex flex-col">
-        <NavBar />
-        <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
-          <div className="w-16 h-16 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-400 flex items-center justify-center mb-4">
-            <CloseIcon className="w-8 h-8" />
-          </div>
-          <h1 className="text-xl font-bold text-white mb-2">접근 권한이 없습니다</h1>
-          <p className="text-zinc-400 text-sm max-w-md mb-6">
-            이 페이지는 STMX 관리자 계정으로 로그인한 경우에만 접근할 수 있습니다.
-          </p>
-          <button
-            onClick={() => router.push("/manager")}
-            className="px-4 py-2 rounded-xl bg-amber-400 text-zinc-950 font-semibold text-sm hover:bg-amber-300 transition-colors"
-          >
-            관리자 홈으로 이동
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col">
-      <NavBar />
+      <ManagerNav />
 
       {/* Toast Notification */}
       {toastMsg && (

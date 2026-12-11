@@ -1,11 +1,10 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "@/lib/manager/browser-supabase";
-import type { Session } from "@/lib/manager/browser-supabase";
-import NavBar from "@/components/manager/ManagerNav";
+import { authFetch } from "@/lib/auth-client";
+import ManagerNav from "@/components/manager/ManagerNav";
 import { DEFAULT_LOCALE, LOCALE_LABELS, TRANSLATED_LOCALES, type Locale } from "@/lib/stmx-core/i18n/config";
 import { rowLocaleOf } from "@/lib/stmx-core/i18n/localize";
 
@@ -154,10 +153,6 @@ interface ReplaceModalState {
 }
 
 export default function StyleCardsPage() {
-  const router = useRouter();
-  const [session, setSession] = useState<Session | null>(null);
-  const [checkingAuth, setCheckingAuth] = useState(true);
-  const [isAdmin, setIsAdmin] = useState(false);
 
   // Data states
   const [templates, setTemplates] = useState<StyleTemplateItem[]>([]);
@@ -196,44 +191,6 @@ export default function StyleCardsPage() {
       return () => clearTimeout(timer);
     }
   }, [toastMsg]);
-
-  // Check auth session
-  useEffect(() => {
-    let isMounted = true;
-
-    const checkUser = async () => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (!isMounted) return;
-
-      if (!session) {
-        setSession(null);
-        setIsAdmin(false);
-        setCheckingAuth(false);
-        return;
-      }
-
-      setSession(session);
-
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("is_admin")
-        .eq("id", session.user.id)
-        .maybeSingle();
-
-      if (isMounted) {
-        setIsAdmin(profile?.is_admin || false);
-        setCheckingAuth(false);
-      }
-    };
-
-    checkUser();
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
 
   // Fetch style_templates
   const fetchTemplates = async () => {
@@ -325,10 +282,8 @@ export default function StyleCardsPage() {
       formData.append("ages", replaceModalData.item.ages);
       formData.append("gender", replaceModalData.item.gender);
 
-      const { data: { session: current } } = await supabase.auth.getSession();
-      const res = await fetch("/api/manager/style-cards/upload", {
+      const res = await authFetch("/api/manager/style-cards/upload", {
         method: "POST",
-        headers: { Authorization: `Bearer ${current?.access_token ?? ""}` },
         body: formData,
       });
 
@@ -378,10 +333,7 @@ export default function StyleCardsPage() {
         setTargetUserCount(count);
       } else {
         // Fallback fetch
-        const { data: { session: current } } = await supabase.auth.getSession();
-        const res = await fetch("/api/manager/style-cards/update-style-card", {
-          headers: { Authorization: `Bearer ${current?.access_token ?? ""}` },
-        });
+        const res = await authFetch("/api/manager/style-cards/update-style-card");
         const data = await res.json();
         setTargetUserCount(data.totalProfiles ?? 0);
       }
@@ -399,10 +351,8 @@ export default function StyleCardsPage() {
 
     setIsUpdatingUsers(true);
     try {
-      const { data: { session: current } } = await supabase.auth.getSession();
-      const res = await fetch("/api/manager/style-cards/update-style-card", {
+      const res = await authFetch("/api/manager/style-cards/update-style-card", {
         method: "POST",
-        headers: { Authorization: `Bearer ${current?.access_token ?? ""}` },
       });
       const data = await res.json();
       if (!res.ok || data.error) {
@@ -549,7 +499,7 @@ export default function StyleCardsPage() {
 
   return (
     <div className="min-h-screen bg-[#0E0F12] text-white flex flex-col">
-      <NavBar />
+      <ManagerNav />
 
       {/* 숨겨진 이미지 파일 선택 인풋 */}
       <input

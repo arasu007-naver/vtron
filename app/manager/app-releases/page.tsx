@@ -1,8 +1,6 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import type { Session } from "@/lib/manager/browser-supabase";
 
 import {
   APP_STORE_URLS,
@@ -14,8 +12,8 @@ import {
   type NotifyAppReleaseResponse,
 } from "@/lib/stmx-core/api/app-release";
 
-import NavBar from "@/components/manager/ManagerNav";
-import { supabase } from "@/lib/manager/browser-supabase";
+import { authFetch } from "@/lib/auth-client";
+import ManagerNav from "@/components/manager/ManagerNav";
 
 /**
  * 앱 버전 관리 — 새 빌드를 알리고, 최소 지원 버전을 정하고, 업데이트 푸시를 보낸다.
@@ -45,10 +43,6 @@ function latestIds(releases: ManagerAppRelease[]): Set<number> {
 }
 
 export default function AppReleasesPage() {
-  const router = useRouter();
-  const [session, setSession] = useState<Session | null>(null);
-  const [checkingAuth, setCheckingAuth] = useState(true);
-  const [isAdmin, setIsAdmin] = useState(false);
 
   const [data, setData] = useState<ManagerAppReleasesResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -65,11 +59,11 @@ export default function AppReleasesPage() {
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  const fetchList = useCallback(async (token: string) => {
+  const fetchList = useCallback(async () => {
     setLoading(true);
     setListError(null);
     try {
-      const res = await fetch(API, { headers: { Authorization: `Bearer ${token}` } });
+      const res = await authFetch(API);
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || `목록을 불러오지 못했습니다 (${res.status})`);
       setData(body as ManagerAppReleasesResponse);
@@ -81,31 +75,7 @@ export default function AppReleasesPage() {
   }, []);
 
   useEffect(() => {
-    let isMounted = true;
-    (async () => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (!isMounted) return;
-      if (!session) {
-        setCheckingAuth(false);
-        return;
-      }
-      setSession(session);
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("is_admin")
-        .eq("id", session.user.id)
-        .maybeSingle();
-      if (!isMounted) return;
-      const admin = profile?.is_admin || false;
-      setIsAdmin(admin);
-      setCheckingAuth(false);
-      if (admin) fetchList(session.access_token);
-    })();
-    return () => {
-      isMounted = false;
-    };
+    fetchList();
   }, [fetchList]);
 
   // 플랫폼·채널을 바꾸면 스토어 주소 기본값을 맞춘다(직접 고친 주소는 그대로 둔다).
@@ -119,10 +89,9 @@ export default function AppReleasesPage() {
   };
 
   const call = async (url: string, init: RequestInit) => {
-    if (!session) throw new Error("세션이 없습니다.");
-    const res = await fetch(url, {
+    const res = await authFetch(url, {
       ...init,
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+      headers: { "Content-Type": "application/json" },
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw Object.assign(new Error(body.error || `요청 실패 (${res.status})`), { status: res.status });
@@ -131,7 +100,7 @@ export default function AppReleasesPage() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!session || submitting) return;
+    if (submitting) return;
     setSubmitting(true);
     setNotice(null);
     try {
@@ -152,7 +121,7 @@ export default function AppReleasesPage() {
       setBuildNumber("");
       setMinVersion("");
       setNotes("");
-      fetchList(session.access_token);
+      fetchList();
     } catch (err) {
       setNotice({ kind: "error", text: (err as Error).message });
     } finally {
@@ -161,13 +130,12 @@ export default function AppReleasesPage() {
   };
 
   const handlePatch = async (r: ManagerAppRelease, patch: Record<string, unknown>, done: string) => {
-    if (!session) return;
     setBusyId(r.id);
     setNotice(null);
     try {
       await call(`${API}/${r.id}`, { method: "PATCH", body: JSON.stringify(patch) });
       setNotice({ kind: "ok", text: done });
-      fetchList(session.access_token);
+      fetchList();
     } catch (err) {
       setNotice({ kind: "error", text: (err as Error).message });
     } finally {
@@ -190,7 +158,6 @@ export default function AppReleasesPage() {
   };
 
   const handleNotify = async (r: ManagerAppRelease) => {
-    if (!session) return;
     const count = data?.pushTokenCounts[r.platform] ?? 0;
     const again = !!r.notifiedAt;
     const msg = again
@@ -205,7 +172,7 @@ export default function AppReleasesPage() {
         method: "POST",
       })) as NotifyAppReleaseResponse;
       setNotice({ kind: "ok", text: `푸시 대상 ${result.targeted}대 중 ${result.sent}대에 보냈습니다.` });
-      fetchList(session.access_token);
+      fetchList();
     } catch (err) {
       setNotice({ kind: "error", text: (err as Error).message });
     } finally {
@@ -213,37 +180,12 @@ export default function AppReleasesPage() {
     }
   };
 
-  if (checkingAuth) {
-    return (
-      <div className="flex-grow flex items-center justify-center bg-zinc-950 text-white min-h-screen">
-        <p className="text-zinc-400 text-sm font-medium animate-pulse">인증 세션 확인 중...</p>
-      </div>
-    );
-  }
-
-  if (!session || !isAdmin) {
-    return (
-      <div className="flex-grow flex flex-col items-center justify-center bg-zinc-950 text-white min-h-screen px-6">
-        <div className="max-w-md w-full text-center space-y-4">
-          <h2 className="text-xl font-bold text-red-400">접근 권한이 없습니다.</h2>
-          <p className="text-zinc-400 text-sm">관리자 계정만 앱 버전을 관리할 수 있습니다.</p>
-          <button
-            onClick={() => router.push("/login")}
-            className="w-full h-11 rounded-lg font-bold text-xs bg-[#FAEA4C] text-[#121318] hover:bg-[#FAEA4C]/90 active:scale-95 transition-all cursor-pointer flex items-center justify-center"
-          >
-            로그인 화면으로 이동
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   const releases = data?.releases ?? [];
   const latest = latestIds(releases);
 
   return (
     <div className="flex flex-col bg-zinc-950 text-white min-h-screen">
-      <NavBar />
+      <ManagerNav />
 
       <div className="flex-grow p-6 flex flex-col max-w-6xl w-full mx-auto">
         <div className="pb-6 border-b border-zinc-800 mb-6">
@@ -339,7 +281,7 @@ export default function AppReleasesPage() {
           </h3>
           <button
             type="button"
-            onClick={() => fetchList(session.access_token)}
+            onClick={() => fetchList()}
             disabled={loading}
             className="h-9 px-3 rounded-lg border border-zinc-700 text-xs hover:bg-zinc-800 cursor-pointer disabled:opacity-40"
           >
