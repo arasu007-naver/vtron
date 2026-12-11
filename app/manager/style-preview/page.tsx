@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import ManagerNav from "@/components/manager/ManagerNav";
 import StyleIdentityInfomixCard01, {
   StyleAxis,
 } from "@/components/manager/StyleIdentityInfomixCard01";
@@ -91,6 +92,7 @@ export default function StylePreviewPage() {
 
   return (
     <div className="min-h-screen bg-[#0E0F12] text-white">
+      <ManagerNav />
       {/* Top toggle button group — card variant selector (right-aligned) */}
       <div className="border-b border-white/10">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-end gap-2 px-6 py-4">
