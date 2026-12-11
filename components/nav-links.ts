@@ -29,6 +29,7 @@ import {
   Search,
   TrendingUp,
   Workflow,
+  Settings2,
 } from "lucide-react";
 
 export const NAV_LINKS = [
@@ -163,6 +164,12 @@ export const NAV_LINKS = [
     label: "Trend Tracking",
     icon: TrendingUp,
     title: "브랜드 계정이 자기 브랜드 상품의 Style ID 와 여러 상품의 공통 스타일을 본다",
+  },
+  {
+    href: "/manager",
+    label: "서비스 관리",
+    icon: Settings2,
+    title: "stmx-web 서비스 관리자 — 사용자 · 스타일 · 통계 · 설문 · 약관 · 고객지원 · 앱 버전",
   },
   {
     href: "/md-viewer",
