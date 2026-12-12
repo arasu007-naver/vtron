@@ -88,6 +88,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     business_user_id: biz.id,
     business_name: biz.business_name,
     token_prefix: biz.token_prefix,
+    brand_id: null,
     request_id: randomUUID(),
     log: {
       request: {
