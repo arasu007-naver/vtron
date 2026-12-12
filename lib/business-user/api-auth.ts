@@ -19,6 +19,7 @@ export interface BusinessAuthContext {
   business_user_id: string;
   business_name: string;
   token_prefix: string;
+  brand_id: string | null;
 }
 
 export type BusinessAuthResult =
@@ -62,7 +63,7 @@ export async function authenticateBusiness(
 
   const { data, error } = await supabase
     .from(TABLE)
-    .select("id, business_name, status, deleted_at, token_last_used_at")
+    .select("id, business_name, status, deleted_at, token_last_used_at, brand_id")
     .eq("token_hash", hashToken(token))
     .maybeSingle();
 
@@ -87,6 +88,6 @@ export async function authenticateBusiness(
 
   return {
     ok: true,
-    context: { business_user_id: data.id, business_name: data.business_name, token_prefix: prefix },
+    context: { business_user_id: data.id, business_name: data.business_name, token_prefix: prefix, brand_id: data.brand_id ?? null },
   };
 }
