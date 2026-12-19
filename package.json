@@ -13,6 +13,7 @@
     "crop:dev": "cd services/product-crop && .venv/bin/uvicorn server:app --host 127.0.0.1 --port 8930",
     "backfill:model-codes": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/backfill-model-codes.mjs",
     "register:catalog-products": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/register-catalog-products.mjs",
+    "register:demo-brand": "node scripts/register-demo-brand.mjs",
     "thumbs:products": "node scripts/backfill-product-thumbnails.mjs",
     "worker:style-id": "node scripts/style-id-worker.mjs",
     "docs:scafolder": "node scripts/components-scafolder/generate.mjs",
