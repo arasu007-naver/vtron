@@ -4,7 +4,7 @@
  *
  *   node scripts/provision-demo-api-key.mjs [--out /path/to/demo_api_key.txt]
  *
- * - public.brands 에서 slug='demo' (또는 display_name='데모') 브랜드를 조회
+ * - public.brands 에서 naver_brand_id=999999901 브랜드(ROSA.K, 옛 이름 '데모')를 조회
  * - public.business_user 에 DEMO 브랜드 연결(brand_id) + active 상태 + 새 stmx_live_... 토큰 저장
  * - 발급된 평문 토큰을 --out 파일(기본 DEMO_API_KEY_OUT 환경변수)에 기록
  */
@@ -19,6 +19,8 @@ const TOKEN_PREFIX = "stmx_live_";
 const BASE62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 const BODY_LENGTH = 43;
 const DEMO_BUSINESS_NUMBER = "9999999901";
+/** scripts/register-demo-brand.mjs 가 넣는 가상 번호. 브랜드 이름이 바뀌어도 그대로다. */
+const DEMO_NAVER_BRAND_ID = 999999901;
 
 function toBase62(bytes) {
   let n = BigInt(`0x${Buffer.from(bytes).toString("hex") || "0"}`);
@@ -59,11 +61,11 @@ async function main() {
   const { data: brand, error: brandErr } = await db
     .from("brands")
     .select("id, display_name, slug, website_url")
-    .eq("slug", "demo")
+    .eq("naver_brand_id", DEMO_NAVER_BRAND_ID)
     .maybeSingle();
 
   if (brandErr || !brand) {
-    throw new Error(`DEMO 브랜드(slug='demo')를 찾지 못했습니다: ${brandErr?.message ?? "not found"}`);
+    throw new Error(`시연 브랜드(naver_brand_id=${DEMO_NAVER_BRAND_ID})를 찾지 못했습니다: ${brandErr?.message ?? "not found"}`);
   }
 
   const issued = issueToken();

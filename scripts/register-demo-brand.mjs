@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 /**
- * ShopMy 비즈니스 모델 플로우 시연용 '데모' 브랜드 등록 스크립트 (멱등).
+ * ShopMy 비즈니스 모델 플로우 시연용 'ROSA.K' 브랜드(옛 이름 '데모') 등록 스크립트 (멱등).
  *
  *   node scripts/register-demo-brand.mjs
  *
- * supabase/migrations/0034_demo_brand_shopmy.sql 과 동일한 데이터를 Supabase 에 직접 반영한다:
- * - public.brands: display_name='데모', slug='demo', naver_brand_name='DEMO',
- *   aliases=['DEMO', 'demo', 'Demo', 'DM', 'dm', '데모브랜드', '데모 브랜드', 'DEMO BRAND', 'demo brand', 'STMX DEMO', 'stmx demo']
+ * supabase/migrations/0034_demo_brand_shopmy.sql 의 브랜드를 stmx-web 의
+ * sqls/rename_demo_brand_to_rosak.sql 로 바꾼 이름에 맞춰 Supabase 에 직접 반영한다.
+ * 브랜드 행은 이름이 아니라 가상 번호 naver_brand_id=999999901 로 찾으므로 이름을 바꾸기 전에 돌려도
+ * 같은 행을 고친다. **0034 를 다시 실행하면 안 된다** — 옛 이름으로 새 행을 넣으려다 번호가 겹쳐 실패한다.
+ * - public.brands: display_name='ROSA.K', slug='rosa-k', naver_brand_name='ROSA.K',
+ *   aliases=DEMO_ALIASES
  * - brand_commission_rates · brand_subscriptions (테이블이 있을 때)
  * - brand_clothing_categories · brand_catalog_kinds · brand_catalog_categories · brand_catalog_models · products
  */
@@ -20,19 +23,8 @@ const DEMO_WEBSITE_URL = "https://brand.qoolla.com";
 const DEFAULT_DEMO_PRODUCTS_JSON =
   "/Users/jaesung/.gemini/antigravity/brain/25d18fe6-5e3a-4c28-a270-be6ebd21673c/scratch/demo_products.json";
 
-const DEMO_ALIASES = [
-  "DEMO",
-  "demo",
-  "Demo",
-  "DM",
-  "dm",
-  "데모브랜드",
-  "데모 브랜드",
-  "DEMO BRAND",
-  "demo brand",
-  "STMX DEMO",
-  "stmx demo",
-];
+// 'ㄹㄴㅋㅇ' 는 초성 'ㄹㅅㅋㅇ' 의 오타까지 받으려고 넣은 별칭이다.
+const DEMO_ALIASES = ["로사케이", "ROSAK", "ROSA K", "rosa.k", "rosak", "로사 케이", "ㄹㄴㅋㅇ"];
 
 const CATEGORIES = [
   { id: "50000636", name: "여성가방", whole_category_name: "패션잡화>여성가방", clothing_kind: "etc" },
@@ -96,15 +88,15 @@ async function main() {
     console.warn(`naver_categories 경고: ${catRes.error.message}`);
   }
 
-  // 2) '데모' 브랜드 등록 / 갱신
+  // 2) 'ROSA.K' 브랜드 등록 / 갱신
   const brandPayload = {
-    display_name: "데모",
+    display_name: "ROSA.K",
     aliases: DEMO_ALIASES,
-    slug: "demo",
+    slug: "rosa-k",
     naver_brand_id: DEMO_NAVER_BRAND_ID,
-    naver_brand_name: "DEMO",
+    naver_brand_name: "ROSA.K",
     match_status: "manual",
-    matched_query: "DEMO",
+    matched_query: "ROSA.K",
     is_active: true,
     source: "shopmy_demo",
     commerce_status: "active",
@@ -121,7 +113,7 @@ async function main() {
     catalog_model_count: DEMO_PRODUCTS.length,
     clothing_kinds: ["etc"],
     clothing_model_count: DEMO_PRODUCTS.length,
-    clothing_query: "DEMO",
+    clothing_query: "ROSA.K",
     synced_at: now,
     clothing_synced_at: now,
     catalog_synced_at: now,
@@ -129,7 +121,7 @@ async function main() {
 
   const { data: brand, error: brandErr } = await db
     .from("brands")
-    .upsert(brandPayload, { onConflict: "display_name" })
+    .upsert(brandPayload, { onConflict: "naver_brand_id" })
     .select("id, display_name, slug, naver_brand_id, naver_brand_name, aliases, commerce_status, affiliate_ready, default_commission_rate_bps, default_platform_cut_bps, preferred_style_codes")
     .single();
 
@@ -216,7 +208,7 @@ async function main() {
         naver_brand_id: DEMO_NAVER_BRAND_ID,
         category_count: CATEGORIES.length,
         model_count: DEMO_PRODUCTS.length,
-        search_names: ["데모", "DEMO", "demo"],
+        search_names: ["ROSA.K", "로사케이"],
         source: "shopmy_demo",
         synced_at: now,
       },
@@ -250,7 +242,7 @@ async function main() {
       clothing_kind: p.clothing_kind,
       name: p.name,
       naver_brand_id: DEMO_NAVER_BRAND_ID,
-      naver_brand_name: "DEMO",
+      naver_brand_name: "ROSA.K",
       whole_category_name: p.whole_category_name,
       catalog_url: p.catalog_url,
       synced_at: now,
@@ -267,7 +259,7 @@ async function main() {
   // 7) 상품 마스터(products) 가격 · 네이버 원본 URL 연결 (stmx-web 의 products_naver_url_check 충족)
   const prodRes = await db.from("products").upsert(
     DEMO_PRODUCTS.map((p) => ({
-      brand_name: "데모",
+      brand_name: "ROSA.K",
       name: p.name,
       sale_price: p.sale_price,
       original_price: p.original_price,
