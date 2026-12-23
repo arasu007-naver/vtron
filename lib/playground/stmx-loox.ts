@@ -55,6 +55,7 @@ const connect = connectStmx;
 
 export interface LooxImage {
   url: string;
+  thumbnailUrl?: string | null;
   position: number;
   width: number | null;
   height: number | null;
@@ -98,6 +99,8 @@ export interface LooxPost {
   products: LooxProduct[];
   /** 읽지 못했으면 null(secret 키 없음 · 12 단계 전 DB). [[fetchVisitStats]] 로 채운다. */
   visits: LooxVisitStats | null;
+  /** 인스타그램 가져오기로 생성된 게시물 여부. [[fetchInstagramImportedPostIds]] 로 채운다. */
+  importedFromInstagram?: boolean;
 }
 
 interface ProductRow {
@@ -121,6 +124,7 @@ interface PostRow {
   share_count: number;
   post_images: {
     storage_path: string;
+    thumbnail_path?: string | null;
     position: number;
     width: number | null;
     height: number | null;
@@ -130,7 +134,7 @@ interface PostRow {
 
 const POST_SELECT = `
   id, style_note, location, style_code, published_at, like_count, comment_count, share_count,
-  post_images(storage_path, position, width, height),
+  post_images(storage_path, thumbnail_path, position, width, height),
   post_products(position, product:products(id, brand_name, name, image_url, sale_price, naver_url, naver_product_id))
 `;
 
@@ -169,14 +173,31 @@ export async function fetchLoox(
   return ((data ?? []) as unknown as PostRow[]).map((row) => toPost(client, row));
 }
 
+/**
+ * post_images.storage_path · thumbnail_path → 공개 이미지 URL.
+ *
+ * 1. 이미 절대 URL(`https://...` — Azure Blob Storage 포함)이면 그대로 반환한다.
+ * 2. Azure 상대 경로(`stmx/...`)이고 `AZURE_ACCOUNT` 가 설정되어 있으면 Azure 공개 URL 로 조합한다.
+ * 3. 그 외(예전 Supabase `loox` 버킷 상대 경로)는 Supabase Storage 공개 URL 로 변환한다.
+ */
+export function resolveLooxImageUrl(client: StmxClient, path: string): string {
+  const trimmed = path.trim();
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+
+  if (trimmed.startsWith("stmx/")) {
+    const account = process.env.AZURE_ACCOUNT?.trim();
+    if (account) {
+      const container = process.env.AZURE_CONTAINER?.trim() || "qoollastoragecontainer";
+      const encoded = trimmed.split("/").map(encodeURIComponent).join("/");
+      return `https://${account}.blob.core.windows.net/${container}/${encoded}`;
+    }
+  }
+
+  return client.storage.from("loox").getPublicUrl(trimmed).data.publicUrl;
+}
+
 /** 행 → LooxPost. 방문자수는 비워 두고 [[fetchVisitStats]] 로 채운다. */
 function toPost(client: StmxClient, row: PostRow): LooxPost {
-  // stmx-web 의 resolveLooxImageUrl 과 같은 규칙 — 이미 절대 URL 이면 그대로 쓴다.
-  const toUrl = (path: string) =>
-    /^https?:\/\//.test(path)
-      ? path
-      : client.storage.from("loox").getPublicUrl(path).data.publicUrl;
-
   return {
     id: row.id,
     styleNote: row.style_note,
@@ -191,7 +212,10 @@ function toPost(client: StmxClient, row: PostRow): LooxPost {
     images: [...(row.post_images ?? [])]
       .sort((a, b) => a.position - b.position)
       .map((image) => ({
-        url: toUrl(image.storage_path),
+        url: resolveLooxImageUrl(client, image.storage_path),
+        thumbnailUrl: image.thumbnail_path
+          ? resolveLooxImageUrl(client, image.thumbnail_path)
+          : null,
         position: image.position,
         width: image.width,
         height: image.height,
@@ -440,6 +464,31 @@ export async function fetchVisitStats(
     });
   }
   return stats;
+}
+
+/**
+ * 주어진 게시물 중 인스타그램 가져오기(`instagram_post_imports`)로 생성된 post_id 집합을 반환한다.
+ * secret 키로만 읽히며, 마이그레이션 전 DB(`PGRST205`)에서는 빈 집합을 반환한다.
+ */
+export async function fetchInstagramImportedPostIds(
+  creds: StmxWebCredentials,
+  postIds: string[]
+): Promise<Set<string>> {
+  const imported = new Set<string>();
+  if (postIds.length === 0) return imported;
+
+  const { data, error } = await connect(creds)
+    .from("instagram_post_imports")
+    .select("post_id")
+    .in("post_id", postIds);
+
+  if (error?.code === TABLE_NOT_FOUND) return imported;
+  if (error) throw new Error(`stmx-web 인스타그램 가져오기 이력 조회 실패: ${error.message}`);
+
+  for (const row of (data ?? []) as { post_id: string }[]) {
+    imported.add(row.post_id);
+  }
+  return imported;
 }
 
 export class StmxWebWriteError extends Error {

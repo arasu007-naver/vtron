@@ -30,6 +30,7 @@ import {
   TrendingUp,
   Workflow,
   Settings2,
+  Instagram,
 } from "lucide-react";
 
 export const NAV_LINKS = [
@@ -170,6 +171,12 @@ export const NAV_LINKS = [
     label: "서비스 관리",
     icon: Settings2,
     title: "stmx-web 서비스 관리자 — 사용자 · 스타일 · 통계 · 설문 · 약관 · 고객지원 · 앱 버전",
+  },
+  {
+    href: "/instagram-log",
+    label: "Instagram 로그",
+    icon: Instagram,
+    title: "인스타그램 게시물 LOOX 이식 내역 · 작업 이력 · 연결 계정 조회",
   },
   {
     href: "/md-viewer",

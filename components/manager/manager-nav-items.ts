@@ -24,4 +24,5 @@ export const MANAGER_NAV_ITEMS: NavItem[] = [
   { label: "환경변수", href: "/manager/env", isActive: (p) => p.startsWith("/manager/env") },
   { label: "TestFlight 테스터", href: "/manager/testflight-tester", isActive: (p) => p.startsWith("/manager/testflight-tester") },
   { label: "앱 버전", href: "/manager/app-releases", isActive: (p) => p.startsWith("/manager/app-releases") },
+  { label: "Instagram Imports", href: "/manager/instagram-imports", isActive: (p) => p.startsWith("/manager/instagram-imports") },
 ];

@@ -34,6 +34,9 @@ export const MANAGER_TABLES = new Set([
   "app_releases",
   "push_subscriptions",
   "app_tester_allowlist",
+  "profile_instagram_links",
+  "instagram_post_imports",
+  "instagram_import_jobs",
 ]);
 
 export const MANAGER_RPCS = new Set(["get_recent_logs", "get_recent_logs_count"]);
