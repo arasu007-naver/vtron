@@ -494,8 +494,13 @@ Cafe24 개발자센터의 `createorder webhook` 앱이 보내는 주문 접수(9
 크리에이터 귀속과 커미션 생성은 하지 않는다 (Cafe24 알림에는 `click_id` 가 없다).
 
 1. SQL Editor 에서 `supabase/migrations/0035_cafe24_webhook_events.sql` 을 실행한다.
-2. 개발자센터 앱의 WebHook 인증정보를 `CAFE24_WEBHOOK_API_KEY` 에 넣고 배포한다. 없으면 503 으로 거절한다.
-3. 개발자센터 앱의 WebHook 에 두 이벤트를 이 주소로 등록하고 TEST 로 확인한다.
+2. 개발자센터 앱의 값을 환경 변수에 넣고 배포한다. 없으면 503 으로 거절한다.
+   - `CAFE24_WEBHOOK_API_KEY` — WebHook 영역의 인증정보
+   - `CAFE24_CLIENT_ID` · `CAFE24_CLIENT_SECRET` — 인증정보 영역의 Client ID · Client Secret Key
+3. 개발자센터에 App URL `https://stmx-api.qoolla.com/api/cafe24/install`, Redirect URI
+   `https://stmx-api.qoolla.com/api/cafe24/callback` 을 넣고, 두 이벤트를 웹훅 주소로 등록한다.
+4. 개발자센터의 [테스트 실행] 에 쇼핑몰 ID 를 넣어 설치한다 (심사 전에는 쇼핑몰 5개까지).
+   설치 과정에서 받은 토큰은 저장하지 않는다.
 
 ## 브랜드 내재화 (`/brand-integration`)
 
