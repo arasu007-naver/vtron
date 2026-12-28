@@ -487,6 +487,16 @@ ID/시크릿을 한 번 넘겨 발급받을 수 있다(저장하지 않는다).
 에 있다. 커머스 API 는 **등록된 IP 에서만** 호출할 수 있으므로, 배포 환경이 바뀌면
 애플리케이션의 `API호출 IP` 를 함께 갱신해야 한다.
 
+## Cafe24 주문 웹훅 (`/api/webhooks/cafe24/orders`)
+
+Cafe24 개발자센터의 `createorder webhook` 앱이 보내는 주문 접수(90023)와 입금상태 변경(90025) 알림을
+`cafe24_webhook_events` 에 쌓는다. 구매자 이름 · 연락처 · 계좌번호 같은 개인정보는 저장하지 않는다.
+크리에이터 귀속과 커미션 생성은 하지 않는다 (Cafe24 알림에는 `click_id` 가 없다).
+
+1. SQL Editor 에서 `supabase/migrations/0035_cafe24_webhook_events.sql` 을 실행한다.
+2. 개발자센터 앱의 WebHook 인증정보를 `CAFE24_WEBHOOK_API_KEY` 에 넣고 배포한다. 없으면 503 으로 거절한다.
+3. 개발자센터 앱의 WebHook 에 두 이벤트를 이 주소로 등록하고 TEST 로 확인한다.
+
 ## 브랜드 내재화 (`/brand-integration`)
 
 브랜드를 고를 때마다 네이버 커머스 API 를 부르던 것을 그만두기 위한 화면이다. 한 번
