@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 /** Cafe24 앱 설치(OAuth 권한 위임) 순수 로직 — URL · state (네트워크 없음) */
 
 /** 개발자센터의 Redirect URI 와 글자까지 같아야 한다 */
-export const REDIRECT_URI = "https://stmx-api.qoolla.com/api/cafe24/callback";
+export const REDIRECT_URI = "https://stmx-biz.qoolla.com/api/cafe24/callback";
 
 /** 주문 웹훅(90023 · 90025)을 받는 데 필요한 읽기 권한. 개발자센터에서 고른 권한과 같다 */
 export const SCOPES = ["category", "collection", "customer", "order", "product", "promotion", "supply"].map(
