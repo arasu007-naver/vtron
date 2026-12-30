@@ -16,7 +16,6 @@ import {
   ShoppingBag,
   SlidersHorizontal,
   Layers,
-  Sparkle,
   PersonStanding,
   Loader2,
   ExternalLink,
@@ -502,9 +501,10 @@ export default function Home() {
       >
         <div className="flex items-center flex-wrap gap-1.5">
           <div className="flex items-center gap-1.5 pr-2.5 border-r border-gray-200 dark:border-gray-700">
-            <Sparkle className="w-4 h-4 text-amber-600 fill-amber-500" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/assets/logo/stmx-logo-dark.svg" alt="STMX" className="h-[13px] w-[57px] object-contain" />
             <span className="font-semibold text-gray-900 dark:text-gray-100 text-[15.75px]">
-              STMX Studio
+              Studio
             </span>
             <span className="text-[12px] px-1.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 font-medium">
               v1.6 Ready
