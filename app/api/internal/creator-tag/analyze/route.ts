@@ -1,6 +1,7 @@
 import { creatorTagAuthorized } from "@/lib/creator-tag/auth";
 import { extractTag, AnthropicNotConfiguredError } from "@/lib/creator-tag/extract";
 import { checkImage, isUnreadable, MAX_IMAGE_BYTES } from "@/lib/creator-tag/core";
+import { decodeQr, parseQrPayload } from "@/lib/creator-tag/qr";
 import { buildResponse, err } from "@/lib/creator-tag/respond";
 
 export const runtime = "nodejs";
@@ -27,15 +28,24 @@ export async function POST(req: Request) {
   const mediaType = check.mediaType;
 
   let tag;
+  let qrCode: string | null;
   try {
-    tag = await extractTag({ data: Buffer.from(await file.arrayBuffer()), mediaType });
+    const data = Buffer.from(await file.arrayBuffer());
+    [tag, qrCode] = await Promise.all([extractTag({ data, mediaType }), decodeQr(data).catch(() => null)]);
   } catch (e) {
     console.error("[creator-tag] 태그 판독 실패:", e instanceof Error ? e.name : "error");
     return err(e instanceof AnthropicNotConfiguredError ? e.message : "태그 판독에 실패했습니다.", 503);
   }
-  if (isUnreadable(tag)) {
+  const qr = qrCode ? parseQrPayload(qrCode) : null;
+  const merged = {
+    ...tag,
+    barcode: qr?.barcode ?? tag.barcode,
+    styleCode: tag.styleCode ?? qr?.styleCode ?? null,
+    qrCode,
+  };
+  if (isUnreadable(merged)) {
     return err("태그를 읽지 못했습니다.", 422);
   }
-  return buildResponse(tag);
+  return buildResponse(merged, { preferProductNo: qr?.naverProductNo });
 }
 

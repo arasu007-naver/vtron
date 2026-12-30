@@ -27,15 +27,17 @@ export interface RankOptions {
   /** 등록 브랜드의 표시명 · 네이버 브랜드명 · 별칭 (미등록이면 입력 브랜드명). 비면 브랜드 필터를 건너뛴다. */
   brandTerms: string[];
   styleCode: string | null;
+  /** 이 네이버 상품 번호의 후보를 (필터 통과 시) 맨 앞에 둔다. */
+  preferProductNo?: string | null;
 }
 
 const includesAny = (haystack: string, keys: string[]) => keys.some((k) => haystack.includes(k));
 
-export function filterAndRank(items: ShopItem[], { brandTerms, styleCode }: RankOptions): TagCandidate[] {
+export function filterAndRank(items: ShopItem[], { brandTerms, styleCode, preferProductNo }: RankOptions): TagCandidate[] {
   const keys = [...new Set(brandTerms.map(brandKey).filter(Boolean))];
   const codeKey = styleCode ? brandKey(styleCode) : "";
 
-  const scored: { c: TagCandidate; code: number; field: number; idx: number }[] = [];
+  const scored: { c: TagCandidate; pref: number; code: number; field: number; idx: number }[] = [];
   items.forEach((it, idx) => {
     const type = Number(it.productType);
     if (!PURCHASE_URL.test(it.link)) return;
@@ -57,13 +59,14 @@ export function filterAndRank(items: ShopItem[], { brandTerms, styleCode }: Rank
         mallName: it.mallName,
         purchaseUrl: it.link,
       },
+      pref: preferProductNo && /\/products\/(\d+)/.exec(it.link)?.[1] === preferProductNo ? 0 : 1,
       code: codeKey && brandKey(it.title).includes(codeKey) ? 0 : 1,
       field: fieldHit ? 0 : 1,
       idx,
     });
   });
 
-  scored.sort((a, b) => a.code - b.code || a.field - b.field || a.idx - b.idx);
+  scored.sort((a, b) => a.pref - b.pref || a.code - b.code || a.field - b.field || a.idx - b.idx);
   const seen = new Set<string>();
   const out: TagCandidate[] = [];
   for (const { c } of scored) {
@@ -81,6 +84,7 @@ export interface CandidateInput {
   styleCode: string | null;
   barcode: string | null;
   brandTerms: string[];
+  preferProductNo?: string | null;
 }
 
 /** 브랜드+품번 → 브랜드+상품명 → 바코드 순. 후보 5개면 중단, 최대 3회 호출. */
@@ -99,7 +103,9 @@ export async function collectCandidates(
   let result: TagCandidate[] = [];
   for (const q of queries.slice(0, MAX_SEARCH_CALLS)) {
     pool.push(...(await search(q)));
-    result = filterAndRank(pool, { brandTerms: input.brandTerms, styleCode: input.styleCode });
+    result = filterAndRank(pool, { brandTerms: input.brandTerms, styleCode: input.styleCode,
+      preferProductNo: input.preferProductNo,
+    });
     if (result.length >= MAX_CANDIDATES) break;
   }
   return result;

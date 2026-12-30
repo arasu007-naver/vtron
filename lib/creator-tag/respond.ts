@@ -11,11 +11,12 @@ export interface Extracted {
   productName: string | null;
   styleCode: string | null;
   barcode: string | null;
+  qrCode: string | null;
   confidence: number | null;
 }
 
 /** 브랜드 조회 + 후보 검색 → 두 API 공통 200 응답. 사진·원문은 로그에 남기지 않는다. */
-export async function buildResponse(extracted: Extracted) {
+export async function buildResponse(extracted: Extracted, opts: { preferProductNo?: string | null } = {}) {
   try {
     const brand = extracted.brandName ? await findBrand(extracted.brandName) : null;
     const candidates = extracted.brandName
@@ -25,6 +26,7 @@ export async function buildResponse(extracted: Extracted) {
           styleCode: extracted.styleCode,
           barcode: extracted.barcode,
           brandNames: brand?.names,
+          preferProductNo: opts.preferProductNo,
         })
       : [];
     return NextResponse.json({

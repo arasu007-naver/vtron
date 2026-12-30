@@ -11,6 +11,7 @@ export interface FindCandidatesInput {
   barcode: string | null;
   /** 등록 브랜드의 이름들. 비면 입력 브랜드명을 쓴다. */
   brandNames?: string[];
+  preferProductNo?: string | null;
 }
 
 export async function findCandidates(input: FindCandidatesInput): Promise<TagCandidate[]> {

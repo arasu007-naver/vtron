@@ -14,5 +14,5 @@ export async function POST(req: Request) {
   const parsed = parseSearchBody(raw);
   if (!parsed.ok) return err(parsed.error, 400);
 
-  return buildResponse({ ...parsed.data, confidence: null });
+  return buildResponse({ ...parsed.data, qrCode: null, confidence: null });
 }
