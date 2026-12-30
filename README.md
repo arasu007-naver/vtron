@@ -500,7 +500,8 @@ Cafe24 개발자센터의 `createorder webhook` 앱이 보내는 주문 접수(9
 3. 개발자센터에 App URL `https://biz.stmx.ai/api/cafe24/install`, Redirect URI
    `https://biz.stmx.ai/api/cafe24/callback` 을 넣고, 두 이벤트를 웹훅 주소로 등록한다.
 4. 개발자센터의 [테스트 실행] 에 쇼핑몰 ID 를 넣어 설치한다 (심사 전에는 쇼핑몰 5개까지).
-   설치 과정에서 받은 토큰은 저장하지 않는다.
+   설치 과정에서 받은 토큰은 저장하지 않는다. 동의를 마치면(앱을 다시 실행해도) 받은 주문 알림 수와 최근 10건을 보여 준다.
+5. 앱스토어 판매정보 이미지는 [`docs/cafe24-listing`](docs/cafe24-listing) 에 있다 (화면 속 주문은 예시 값).
 
 ## 브랜드 내재화 (`/brand-integration`)
 
