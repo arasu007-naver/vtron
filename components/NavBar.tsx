@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LogOut, Sparkles } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { NAVBAR_LINKS as LINKS } from "./nav-links";
 import { authFetch, logout } from "@/lib/auth-client";
 
@@ -68,13 +68,12 @@ export default function NavBar() {
     >
       <Link
         href="/"
-        className="flex items-center gap-1.5 pr-2 mr-1 no-underline"
+        className="flex-none flex items-center pr-2 mr-1 no-underline"
         title="Full-Look Style ID"
       >
-        <Sparkles className="w-3.5 h-3.5 text-[var(--color-accent)]" />
-        <span className="font-[family-name:var(--font-heading)] font-semibold text-[19.8px] tracking-[0.18em] uppercase text-black">
-          STMX
-        </span>
+        {/* stmx-web 상단바(LooxTopBar)와 같은 로고 · 같은 크기 */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/assets/logo/stmx-logo-dark.svg" alt="STMX" className="h-[22px] w-[97px] object-contain" />
       </Link>
 
       <div className="flex items-center gap-1 min-w-0 overflow-x-auto vt-scroll">

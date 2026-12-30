@@ -2,7 +2,7 @@
 
 import React, { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Sparkles, Eye, EyeOff, LogIn, AlertCircle } from "lucide-react";
+import { Eye, EyeOff, LogIn, AlertCircle } from "lucide-react";
 import { login } from "@/lib/auth-client";
 import { NOT_ADMIN_ERROR, NOT_ADMIN_MESSAGE } from "@/lib/supabase/admin-gate";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
@@ -60,15 +60,16 @@ function LoginForm() {
     <section className="rounded-2xl border border-[var(--color-divider)] bg-[var(--color-panel)] shadow-[0_10px_36px_rgba(32,31,29,0.08)] p-8">
       {/* 브랜드 헤더 */}
       <header className="flex flex-col gap-2 text-center">
-        <div className="font-[family-name:var(--font-heading)] font-semibold text-[19.8px] tracking-[0.18em] uppercase text-black flex items-center justify-center gap-1.5">
-          <Sparkles className="w-3.5 h-3.5 text-[var(--color-accent)]" />
-          <span>VTON STUDIO</span>
+        <div className="mb-2 flex items-center justify-center gap-2 text-[27px] leading-none font-semibold text-black">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/assets/logo/stmx-logo-dark.svg" alt="STMX" className="h-[28px] w-[124px] object-contain" />
+          <span>Admin</span>
         </div>
         <h1 className="font-[family-name:var(--font-heading)] font-normal text-[57.6px] leading-tight tracking-[-0.015em] m-0 text-black">
           로그인
         </h1>
-        <p className="m-0 text-[22.5px] text-black">
-          가상 피팅 스튜디오를 이용하려면 계정으로 로그인하세요.
+        <p className="m-0 text-[22.5px] text-black break-keep text-balance">
+          관리자 권한 계정으로 로그인 하세요
         </p>
       </header>
 
@@ -189,10 +190,6 @@ export default function LoginPage() {
         >
           <LoginForm />
         </Suspense>
-
-        <p className="mt-4 m-0 text-center text-[19.8px] italic text-black">
-          Supabase Auth 로 보호되는 세션
-        </p>
       </main>
     </div>
   );
