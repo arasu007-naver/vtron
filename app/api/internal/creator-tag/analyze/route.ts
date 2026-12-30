@@ -1,7 +1,8 @@
 import { creatorTagAuthorized } from "@/lib/creator-tag/auth";
 import { extractTag, AnthropicNotConfiguredError } from "@/lib/creator-tag/extract";
 import { checkImage, isUnreadable, MAX_IMAGE_BYTES } from "@/lib/creator-tag/core";
-import { decodeQr, parseQrPayload } from "@/lib/creator-tag/qr";
+import { decodeQr } from "@/lib/creator-tag/qr";
+import { mergeQr } from "@/lib/creator-tag/merge";
 import { buildResponse, err } from "@/lib/creator-tag/respond";
 
 export const runtime = "nodejs";
@@ -36,16 +37,10 @@ export async function POST(req: Request) {
     console.error("[creator-tag] 태그 판독 실패:", e instanceof Error ? e.name : "error");
     return err(e instanceof AnthropicNotConfiguredError ? e.message : "태그 판독에 실패했습니다.", 503);
   }
-  const qr = qrCode ? parseQrPayload(qrCode) : null;
-  const merged = {
-    ...tag,
-    barcode: qr?.barcode ?? tag.barcode,
-    styleCode: tag.styleCode ?? qr?.styleCode ?? null,
-    qrCode,
-  };
+  const { merged, naverProductNo } = mergeQr(tag, qrCode);
   if (isUnreadable(merged)) {
     return err("태그를 읽지 못했습니다.", 422);
   }
-  return buildResponse(merged, { preferProductNo: qr?.naverProductNo });
+  return buildResponse(merged, { preferProductNo: naverProductNo });
 }
 

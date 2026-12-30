@@ -60,3 +60,20 @@ test("값 있는 쿼리만", async () => {
   await collectCandidates({ brandName: "나이키", productName: null, styleCode: null, barcode: "880", brandTerms: [] }, async (q) => { qs.push(q); return []; });
   assert.deepEqual(qs, ["880"]);
 });
+
+test("preferProductNo: 쿼리 순서·3회 상한 유지", async () => {
+  const run = async (prefer) => {
+    const qs = [];
+    const mk = (n) => item({ productId: String(n), link: `https://smartstore.naver.com/a/products/${n}` });
+    const r = await collectCandidates(
+      { brandName: "나이키", productName: "x", styleCode: "s", barcode: "b", brandTerms: ["나이키"], preferProductNo: prefer },
+      async (q) => { qs.push(q); return [mk(1), mk(2)]; },
+    );
+    return { qs, r };
+  };
+  const base = await run(undefined);
+  const pref = await run("2");
+  assert.equal(base.qs.length, 3);
+  assert.deepEqual(pref.qs, base.qs);
+  assert.equal(pref.r[0].productId, "2");
+});
