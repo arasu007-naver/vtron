@@ -497,8 +497,8 @@ Cafe24 개발자센터의 `createorder webhook` 앱이 보내는 주문 접수(9
 2. 개발자센터 앱의 값을 환경 변수에 넣고 배포한다. 없으면 503 으로 거절한다.
    - `CAFE24_WEBHOOK_API_KEY` — WebHook 영역의 인증정보
    - `CAFE24_CLIENT_ID` · `CAFE24_CLIENT_SECRET` — 인증정보 영역의 Client ID · Client Secret Key
-3. 개발자센터에 App URL `https://stmx-api.qoolla.com/api/cafe24/install`, Redirect URI
-   `https://stmx-api.qoolla.com/api/cafe24/callback` 을 넣고, 두 이벤트를 웹훅 주소로 등록한다.
+3. 개발자센터에 App URL `https://biz.stmx.ai/api/cafe24/install`, Redirect URI
+   `https://biz.stmx.ai/api/cafe24/callback` 을 넣고, 두 이벤트를 웹훅 주소로 등록한다.
 4. 개발자센터의 [테스트 실행] 에 쇼핑몰 ID 를 넣어 설치한다 (심사 전에는 쇼핑몰 5개까지).
    설치 과정에서 받은 토큰은 저장하지 않는다.
 
@@ -740,7 +740,7 @@ cd services/product-crop && python3 -m venv .venv && .venv/bin/pip install -r re
 드롭릿 crontab(crontab -e)에 같은 값을 넣어 등록합니다.
 
 
-*/10 * * * * curl -fsS -X POST -H "x-sweep-secret: 7fbc9a1c0e24e0a00d9063cc90ac3deb7431766727fcb1ae3e67adf0ebbbb1d8" https://stmx.ai/api/manager/videos/sweep >/dev/null
+*/10 * * * * curl -fsS -X POST -H "x-sweep-secret: <VIDEO_SWEEP_SECRET>" https://stmx.ai/api/manager/videos/sweep >/dev/null
 
 
 curl -fsS -X POST -H "x-sweep-secret: ..." https://stmx.ai/api/manager/videos/sweep

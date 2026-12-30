@@ -187,5 +187,5 @@ echo "============================================================"
 c_grn "  [DONE] pushed $REMOTE_IMAGE"
 echo
 echo "  On the droplet (backs up the running image first):"
-echo "    cd /root/stmx && ./droplet-deploy.sh deploy"
+echo "    cd /root/stmx && ./droplet-deploy.sh biz deploy"
 echo "============================================================"

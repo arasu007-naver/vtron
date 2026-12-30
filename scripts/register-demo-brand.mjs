@@ -19,7 +19,7 @@ import { createClient } from "@supabase/supabase-js";
 import { loadEnv } from "./lib/naver-commerce.mjs";
 
 const DEMO_NAVER_BRAND_ID = 999999901;
-const DEMO_WEBSITE_URL = "https://brand.qoolla.com";
+const DEMO_WEBSITE_URL = "https://brand.stmx.ai";
 const DEFAULT_DEMO_PRODUCTS_JSON =
   "/Users/jaesung/.gemini/antigravity/brain/25d18fe6-5e3a-4c28-a270-be6ebd21673c/scratch/demo_products.json";
 
